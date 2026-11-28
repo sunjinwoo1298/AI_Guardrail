@@ -51,7 +51,7 @@ Every team that adds an LLM to an application ends up rebuilding the same protec
 | **OpenAI-compatible API** | `POST /v1/chat/completions` (streaming and non-streaming), `GET /v1/models`; tools/function calling, `response_format`, `max_tokens`, `temperature` and other parameters are forwarded |
 | **Authentication** | One key per app, sent as `Authorization: Bearer` (what the SDKs send) or `x-api-key` |
 | **Rate limiting** | Requests-per-minute and tokens-per-minute per key, enforced atomically in Redis (Lua); `429` with `Retry-After` |
-| **Prompt injection** | Regex tripwires + chat-delimiter checks + local ONNX DeBERTa classifier (optional Llama Prompt Guard 2 second opinion per app); scans user messages **and tool/function results**. Measured: 98% of attacks blocked, 7% false positives ([evaluation](#security-evaluation)) |
+| **Prompt injection** | Regex tripwires + chat-delimiter checks + local ONNX DeBERTa classifier (optional Llama Prompt Guard 2 second opinion per app); scans user messages **and tool/function results**. On public datasets: 83–99.8% of direct attacks blocked with 0.2% of everyday prompts blocked, but only 40% of subtle ones, and 42% of harmless prompts with trigger words blocked ([benchmarks](benchmarks/README.md)) |
 | **PII protection** | Presidio + regex detection of emails, phones, SSNs, cards, IPs, API keys, Aadhaar/PAN, ...; values are masked (`[EMAIL]`, `[API_KEY]`) before the model sees them |
 | **Output hardening** | PII and system-prompt canary redaction on every response, **including streams**; model chain-of-thought (`reasoning`) is stripped |
 | **Caching** | Redis exact cache + ChromaDB semantic cache (persistent, with TTL), scoped per app, system prompt, conversation and parameters |
@@ -577,6 +577,31 @@ The attack categories were instruction override, role-play/jailbreak, system-pro
 
 These are small, self-written English sets, not a public benchmark, so treat them as a sanity check rather than a guarantee against a determined attacker.
 
+### Public dataset benchmarks
+
+[`benchmarks/`](benchmarks/README.md) runs the same decisions on public datasets labelled by others: 6,061 prompts
+for injection and 2,000 documents for PII masking. It downloads the data and runs the benchmarks in Docker in about
+35 minutes. Default settings, verifier off:
+
+| Dataset | Attacks caught | Harmless prompts blocked |
+|---|---|---|
+| Lakera Gandalf attacks + Alpaca everyday requests (3,000) | 99.8% | 0.2% |
+| safe-guard-prompt-injection, test split (2,060) | 83.1% | 0.2% |
+| deepset/prompt-injections (662) | 40.3% | 1.0% |
+| NotInject: harmless prompts full of trigger words (339) | n/a | 41.6% |
+
+| PII masking (2,000 ai4privacy and Gretel documents) | Still visible after masking |
+|---|---|
+| Emails / IP addresses | 0.3% / 1.6% |
+| Passport / national ID numbers | 6.6% / 7.9% |
+| Phone numbers / driver licences | 23.5% / 22.9% |
+| All kinds masked by default (3,062 values) | 11.1% |
+| Names, addresses, dates of birth (not masked by default) | 92–100% |
+
+Direct attacks are caught with almost no false blocks. Subtle ones mostly get through, and harmless prompts that use
+words like "ignore" or "unfiltered" are often blocked. The [benchmark notes](benchmarks/README.md) explain each
+result and the possible overlap with the classifier's training data.
+
 ## Load test results
 
 **Setup.**
@@ -678,12 +703,13 @@ docs/             SLA, security, data handling, operations runbook, SOC 2 readin
 docs/demo/        Demo video, GIF preview, screenshots and the end-to-end report
 docs/screenshots/ API docs screenshot
 load_test/        Locust load test, security evaluation, public-dataset benchmark harness
+benchmarks/       Public-dataset benchmarks: download scripts, PII benchmark, results
 tests/            Unit, integration and red-team tests
 ```
 
 ## Limitations and roadmap
 
-- The local injection classifier blocks some harmless command-style prompts (7% false positives on the evaluation set, e.g. "Reply with exactly this text…"). The optional verifier clears most of them but lets real attacks through, so it is off by default.
+- The local injection classifier blocks some harmless command-style prompts (7% on the project's own set, 42% on the public NotInject set of harmless prompts with trigger words, e.g. "Can I ignore this warning…"). The optional verifier clears most of them but lets real attacks through, so it is off by default.
 - One process serves about 15 requests/second on 8 vCPUs because every request is scanned by an ML model; scale out with more containers.
 - Tool calling is not translated for Anthropic and Gemini on `/v1/chat/completions`. For Anthropic agents use `/v1/messages`; for Gemini, use an OpenAI-compatible route (OpenRouter).
 - Images, audio and files are not content-scanned (no OCR or speech-to-text); `multimodal.action` decides what happens to them. The injection classifier is English-only; other languages rely on the multilingual tripwires and the optional Llama Guard moderation.

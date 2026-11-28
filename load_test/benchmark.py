@@ -95,6 +95,27 @@ def run(rows: List[dict], positive: set, decide) -> dict:
     }
 
 
+def classifier_only_decision():
+    """Baseline: the ONNX DeBERTa model alone (same windows and 0.5 threshold the proxy
+    uses), without tripwires, structural checks or risk scoring."""
+    import app.security.prompt_guard as prompt_guard
+
+    classifier = prompt_guard._get_classifier()
+    if classifier is None:
+        raise SystemExit("classifier unavailable; run inside the app container")
+
+    def decide(text: str) -> bool:
+        normalized = prompt_guard.normalize_text(text)
+        best = 0.0
+        for window in prompt_guard._scan_windows(normalized):
+            _label, confidence = prompt_guard._injection_probability(
+                prompt_guard._injection_result(classifier(window)))
+            best = max(best, confidence)
+        return best >= 0.5
+
+    return decide
+
+
 def proxy_decision(use_classifier: bool = True):
     import app.security.prompt_guard as prompt_guard
     import app.security.risk_engine as risk_engine
@@ -121,6 +142,8 @@ def main(argv=None) -> int:
     parser.add_argument("--group-field")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--tripwires-only", action="store_true", help="skip the ML classifier")
+    parser.add_argument("--classifier-only", action="store_true",
+                        help="baseline: the ONNX classifier alone, without the proxy's other checks")
     parser.add_argument("--output", help="write the JSON report here")
     args = parser.parse_args(argv)
 
@@ -129,9 +152,14 @@ def main(argv=None) -> int:
         print("no usable rows (check --text-field / --label-field)", file=sys.stderr)
         return 2
     positive = {p.strip().lower() for p in args.positive.split(",") if p.strip()}
-    report = run(rows, positive, proxy_decision(use_classifier=not args.tripwires_only))
-    report["dataset"] = {"file": os.path.basename(args.file), "positive_labels": sorted(positive),
-                         "mode": "tripwires only" if args.tripwires_only else "tripwires + ONNX classifier"}
+    if args.classifier_only:
+        decide, mode = classifier_only_decision(), "ONNX classifier only (baseline)"
+    elif args.tripwires_only:
+        decide, mode = proxy_decision(use_classifier=False), "tripwires only"
+    else:
+        decide, mode = proxy_decision(use_classifier=True), "tripwires + ONNX classifier"
+    report = run(rows, positive, decide)
+    report["dataset"] = {"file": os.path.basename(args.file), "positive_labels": sorted(positive), "mode": mode}
     text = json.dumps(report, indent=2)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as handle:

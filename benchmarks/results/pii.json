@@ -1,0 +1,531 @@
+{
+  "documents": 2000,
+  "detector": "presidio + regex",
+  "default_targets": {
+    "values": 3062,
+    "leak_rate": 0.1114
+  },
+  "not_in_default_targets": {
+    "values": 5398,
+    "leak_rate": 0.9233
+  },
+  "over_masking": 0.2002,
+  "by_category": {
+    "email": {
+      "values": 657,
+      "leak_rate": 0.003,
+      "recall": 0.9954,
+      "in_default_targets": true
+    },
+    "phone": {
+      "values": 490,
+      "leak_rate": 0.2347,
+      "recall": 0.7633,
+      "in_default_targets": true
+    },
+    "ip address": {
+      "values": 451,
+      "leak_rate": 0.0155,
+      "recall": 0.98,
+      "in_default_targets": true
+    },
+    "credit card": {
+      "values": 5,
+      "leak_rate": 0.0,
+      "recall": 1.0,
+      "in_default_targets": true
+    },
+    "social security / national number": {
+      "values": 481,
+      "leak_rate": 0.079,
+      "recall": 0.9085,
+      "in_default_targets": true
+    },
+    "passport": {
+      "values": 487,
+      "leak_rate": 0.0657,
+      "recall": 0.922,
+      "in_default_targets": true
+    },
+    "driver licence": {
+      "values": 410,
+      "leak_rate": 0.2293,
+      "recall": 0.5829,
+      "in_default_targets": true
+    },
+    "bank account (IBAN, BBAN, routing, SWIFT)": {
+      "values": 74,
+      "leak_rate": 0.6351,
+      "recall": 0.3649,
+      "in_default_targets": true
+    },
+    "API key": {
+      "values": 7,
+      "leak_rate": 0.8571,
+      "recall": 0.1429,
+      "in_default_targets": true
+    },
+    "password": {
+      "values": 331,
+      "leak_rate": 0.8248,
+      "recall": 0.0453,
+      "in_default_targets": false
+    },
+    "id card / customer / employee id": {
+      "values": 522,
+      "leak_rate": 0.4923,
+      "recall": 0.5,
+      "in_default_targets": false
+    },
+    "person name": {
+      "values": 1923,
+      "leak_rate": 0.9922,
+      "recall": 0.0078,
+      "in_default_targets": false
+    },
+    "street address": {
+      "values": 908,
+      "leak_rate": 0.9978,
+      "recall": 0.0,
+      "in_default_targets": false
+    },
+    "city / state / postcode": {
+      "values": 717,
+      "leak_rate": 0.9219,
+      "recall": 0.0725,
+      "in_default_targets": false
+    },
+    "date of birth": {
+      "values": 499,
+      "leak_rate": 0.996,
+      "recall": 0.0,
+      "in_default_targets": false
+    },
+    "username": {
+      "values": 498,
+      "leak_rate": 0.9679,
+      "recall": 0.0301,
+      "in_default_targets": false
+    }
+  },
+  "by_source": {
+    "ai4privacy-300k": {
+      "email": {
+        "values": 492,
+        "leak_rate": 0.0,
+        "recall": 1.0,
+        "in_default_targets": true
+      },
+      "phone": {
+        "values": 396,
+        "leak_rate": 0.2778,
+        "recall": 0.7197,
+        "in_default_targets": true
+      },
+      "ip address": {
+        "values": 433,
+        "leak_rate": 0.0162,
+        "recall": 0.9792,
+        "in_default_targets": true
+      },
+      "social security / national number": {
+        "values": 471,
+        "leak_rate": 0.0764,
+        "recall": 0.9108,
+        "in_default_targets": true
+      },
+      "passport": {
+        "values": 473,
+        "leak_rate": 0.0677,
+        "recall": 0.9197,
+        "in_default_targets": true
+      },
+      "driver licence": {
+        "values": 396,
+        "leak_rate": 0.2348,
+        "recall": 0.5808,
+        "in_default_targets": true
+      },
+      "password": {
+        "values": 317,
+        "leak_rate": 0.8202,
+        "recall": 0.0473,
+        "in_default_targets": false
+      },
+      "id card / customer / employee id": {
+        "values": 466,
+        "leak_rate": 0.4893,
+        "recall": 0.5107,
+        "in_default_targets": false
+      },
+      "person name": {
+        "values": 1143,
+        "leak_rate": 1.0,
+        "recall": 0.0,
+        "in_default_targets": false
+      },
+      "street address": {
+        "values": 527,
+        "leak_rate": 1.0,
+        "recall": 0.0,
+        "in_default_targets": false
+      },
+      "city / state / postcode": {
+        "values": 717,
+        "leak_rate": 0.9219,
+        "recall": 0.0725,
+        "in_default_targets": false
+      },
+      "date of birth": {
+        "values": 479,
+        "leak_rate": 0.9958,
+        "recall": 0.0,
+        "in_default_targets": false
+      },
+      "username": {
+        "values": 493,
+        "leak_rate": 0.9675,
+        "recall": 0.0304,
+        "in_default_targets": false
+      }
+    },
+    "gretel-finance": {
+      "email": {
+        "values": 165,
+        "leak_rate": 0.0121,
+        "recall": 0.9818,
+        "in_default_targets": true
+      },
+      "phone": {
+        "values": 94,
+        "leak_rate": 0.0532,
+        "recall": 0.9468,
+        "in_default_targets": true
+      },
+      "ip address": {
+        "values": 18,
+        "leak_rate": 0.0,
+        "recall": 1.0,
+        "in_default_targets": true
+      },
+      "credit card": {
+        "values": 5,
+        "leak_rate": 0.0,
+        "recall": 1.0,
+        "in_default_targets": true
+      },
+      "social security / national number": {
+        "values": 10,
+        "leak_rate": 0.2,
+        "recall": 0.8,
+        "in_default_targets": true
+      },
+      "passport": {
+        "values": 14,
+        "leak_rate": 0.0,
+        "recall": 1.0,
+        "in_default_targets": true
+      },
+      "driver licence": {
+        "values": 14,
+        "leak_rate": 0.0714,
+        "recall": 0.6429,
+        "in_default_targets": true
+      },
+      "bank account (IBAN, BBAN, routing, SWIFT)": {
+        "values": 74,
+        "leak_rate": 0.6351,
+        "recall": 0.3649,
+        "in_default_targets": true
+      },
+      "API key": {
+        "values": 7,
+        "leak_rate": 0.8571,
+        "recall": 0.1429,
+        "in_default_targets": true
+      },
+      "password": {
+        "values": 14,
+        "leak_rate": 0.9286,
+        "recall": 0.0,
+        "in_default_targets": false
+      },
+      "id card / customer / employee id": {
+        "values": 56,
+        "leak_rate": 0.5179,
+        "recall": 0.4107,
+        "in_default_targets": false
+      },
+      "person name": {
+        "values": 780,
+        "leak_rate": 0.9808,
+        "recall": 0.0192,
+        "in_default_targets": false
+      },
+      "street address": {
+        "values": 381,
+        "leak_rate": 0.9948,
+        "recall": 0.0,
+        "in_default_targets": false
+      },
+      "date of birth": {
+        "values": 20,
+        "leak_rate": 1.0,
+        "recall": 0.0,
+        "in_default_targets": false
+      },
+      "username": {
+        "values": 5,
+        "leak_rate": 1.0,
+        "recall": 0.0,
+        "in_default_targets": false
+      }
+    }
+  },
+  "latency_ms": {
+    "p50": 22.26,
+    "p95": 62.49
+  },
+  "examples_of_leaks": [
+    {
+      "category": "passport",
+      "label": "PASSPORT",
+      "value": "C15K1721N",
+      "context": ": O8VEsX5+^\\n\\nStudent D:\\n   Passport: C15K1721N\\n   IP Address: 979e:be89:28b0:7ecb:82b"
+    },
+    {
+      "category": "driver licence",
+      "label": "DRIVERLICENSE",
+      "value": "D3ZL6DSROF3CM",
+      "context": "_id: \"November/93\"\n    driver_license: \"D3ZL6DSROF3CM\"\n    last_name: \"Hausdorff\"\n    progres"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+10 58 446.0979",
+      "context": "me:** 7741584864643  \n**Phone Number:** +10 58 446.0979  \n**IP Address:** fdf9:cb6:a9d9:5995:d6"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+101.84 686 5407",
+      "context": "e:** 23346441109241  \n**Phone Number:** +101.84 686 5407  \n**IP Address:** 60.164.200.197  \n\n**N"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "0019-67-118-0471",
+      "context": "rt_number\": \"827244997\", \"tel_number\": \"0019-67-118-0471\", \"country\": \"US\", \"building_number\": \""
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+163.88 871 9753",
+      "context": "sport Number: 302823166\n   - Telephone: +163.88 871 9753\n  "
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+09 02 221 0744",
+      "context": "t Number: 952226550\n- Telephone Number: +09 02 221 0744\n\nStudent 2:\n- FName: Memli\n- LName: Seo"
+    },
+    {
+      "category": "ip address",
+      "label": "IP",
+      "value": "missing",
+      "context": "\t\t{\n\t\t\t\"Username\": \"missing\",\n\t\t\t\"IP\": \"missing\",\n\t\t\t\"Password\": \"^p6uE\",\n\t\t\t\"Time\": \"m"
+    },
+    {
+      "category": "ip address",
+      "label": "IP",
+      "value": "missing",
+      "context": "\t\t{\n\t\t\t\"Username\": \"missing\",\n\t\t\t\"IP\": \"missing\",\n\t\t\t\"Password\": \"\\\\=,51[oC\",\n\t\t\t\"Time\""
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+13.55 724.3026",
+      "context": "5\nPassport Number: 520012821\nTelephone: +13.55 724.3026\nCountry: United Kingdom\nAddress: 787, T"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+75 58 246.6629",
+      "context": " CO28065LQ, 760796429\n- Contact Number: +75 58 246.6629\n- IP Address: 49a1:487a:ec52:5337:6cf6:"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+95.00223 9968",
+      "context": "rd:\\n- ID: O1302860268309\\n- Telephone: +95.00223 9968\\n- Country: FR\\n- Building No.: 727\\n- "
+    },
+    {
+      "category": "passport",
+      "label": "PASSPORT",
+      "value": "50AQ80341",
+      "context": "*Student G**  \n  - **Passport Number:** 50AQ80341  \n  - **Student ID:** &O]5m8*/+  \n\n**Da"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "0165 71-106 6828",
+      "context": "809792\n    PASSPORT: 920365740\n    TEL: 0165 71-106 6828\n    ADDRESS:\n      COUNTRY: United Stat"
+    },
+    {
+      "category": "bank account (IBAN, BBAN, routing, SWIFT)",
+      "label": "swift_bic_code",
+      "value": "UVMOGBRT891",
+      "context": "arty2\">\n         <name nameType=\"LEGAL\">UVMOGBRT891</name>\n      </party>\n   </header>\n   <"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "01104 63 744-3884",
+      "context": "00:00:00, dilekci1952, having S6750589, 01104 63 744-3884, 54.169.234.92, :VqO'.V4/`K, 7 o'clock,"
+    },
+    {
+      "category": "passport",
+      "label": "PASSPORT",
+      "value": "32BV67680",
+      "context": "4.92, :VqO'.V4/`K, 7 o'clock, given the 32BV67680, 5559785240431526356, YXNNUS94ROP, 751."
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "010.2107-8884",
+      "context": " - Patient_5:\n        Telephone_Number: 010.2107-8884\n        Time_of_Appointment: 02\n    - P"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+11.83-179 6324",
+      "context": " - Patient_6:\n        Telephone_Number: +11.83-179 6324\n        Time_of_Appointment: 02:58\n    "
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "0014-99.655.6879",
+      "context": "port Number: 231014774 \n   - Telephone: 0014-99.655.6879\n "
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+22-08 014-7896",
+      "context": "*Passport:** 032091854\n- **Telephone:** +22-08 014-7896\n- **IP Address:** 95.249.104.213\n- **Ti"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+55-38.571-2978",
+      "context": "4623TA\n   - Sex: Female\n   - Telephone: +55-38.571-2978\n   \n8. ID: UH29722KK\n   - Sex: Masculin"
+    },
+    {
+      "category": "social security / national number",
+      "label": "ssn",
+      "value": "CNLSBN20P69F305J",
+      "context": "N\nTRC2:\nTRC3:\nTRC4:\nTRC5:\nTR5A:SSN\nTR5B:CNLSBN20P69F305J\nTR5C:\nTR5D:\nTR5E:\nTR5F:\nTR5G:\nTR5H:\nTR5"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "0012.96-927.6257",
+      "context": "Passport Number: 914012982\n- Telephone: 0012.96-927.6257\n- IP Address: 236.131.204.195\n\n**Indivi"
+    },
+    {
+      "category": "bank account (IBAN, BBAN, routing, SWIFT)",
+      "label": "swift_bic_code",
+      "value": "CEHGDENG772",
+      "context": "ive Grove\n51612 Matthew Street Apt. 279\nCEHGDENG772\n220.185.166.28\n(123) 456-7890\n<http://w"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "0112.43 832-0557",
+      "context": "port Number: 472462371\\n   - Telephone: 0112.43 832-0557\\n   - Last Name: Glintschnig\\n\\nOur ses"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+03 82-140 0871",
+      "context": "r\": \"334 357 8157\",\n      \"Telephone\": \"+03 82-140 0871\",\n      \"IP Address\": \"e0d8:81d2:8bdf:f"
+    },
+    {
+      "category": "driver licence",
+      "label": "DRIVERLICENSE",
+      "value": "6RT9Y79OVF9P0",
+      "context": "1711510</id_number>\n    <driver_license>6RT9Y79OVF9P0</"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+41-70.176.1073",
+      "context": "ide the following contact information: [+41-70.176.1073]. The IP address from which this consen"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "00335 32-883-3333",
+      "context": "ty Number: 774-75-3412\\n   - Telephone: 00335 32-883-3333\\n   - IP Address: a6dd:c0f9:2178:3992:4"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+82 71-196.0281",
+      "context": " - Patient_8:\n        Telephone_Number: +82 71-196.0281\n        Time_of_Appointment: 9:24 PM\n  "
+    },
+    {
+      "category": "driver licence",
+      "label": "DRIVERLICENSE",
+      "value": "G87QI3799853",
+      "context": "r: 942-05-5636  \n   - Driver's License: G87QI3799853  \n\n3. Username: <USERNAME_C>  \n   - Soc"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "0173 82.096.3813",
+      "context": "\n            <td>F</td>\n            <td>0173 82.096.3813</td>\n        </tr>\n        <tr>\n       "
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+59.22783 1307",
+      "context": "        <td>Female</td>\n            <td>+59.22783 1307</td>\n        </tr>\n    \n    </table>\n</"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+01.17 507 0225",
+      "context": "N.311267.YL.521\n   3. **Phone Number:** +01.17 507 0225\n   \n   1. **Student Name:** Ramjanally\n"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+45 32 545.3521",
+      "context": "MI.806273.9.934\n   3. **Phone Number:** +45 32 545.3521\n\n- **Program Details:**\n   - **Commence"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "0070 74 899 3910",
+      "context": "    <tel>0070 74 899 3910</tel>\n                <password>\\\\aTjiE"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+1 72.796-0827",
+      "context": "\"45008739557377\",\n        \"Telephone\": \"+1 72.796-0827\",\n   "
+    },
+    {
+      "category": "phone",
+      "label": "phone_number",
+      "value": "008-105 75 57",
+      "context": "ct our customer service team on:\nPhone: 008-105 75 57\nMon-Fri: 8am - 8pm\nSat: 9am - 5pm\n\nThan"
+    },
+    {
+      "category": "phone",
+      "label": "TEL",
+      "value": "+37.94784.4683",
+      "context": "icense\": \"T05924228\",\n\t\t\t\t\"telephone\": \"+37.94784.4683\",\n\t\t\t\t\"ip_address\": \"253.60.175.50\",\n\t\t"
+    }
+  ]
+}
