@@ -28,6 +28,7 @@
 - [Local development and tests](#local-development-and-tests)
 - [Docker image](#docker-image)
 - [Security evaluation](#security-evaluation)
+- [Latency: direct versus through the proxy](#latency-direct-versus-through-the-proxy)
 - [Load test results](#load-test-results)
 - [Repository structure](#repository-structure)
 - [Limitations and roadmap](#limitations-and-roadmap)
@@ -609,6 +610,22 @@ These numbers were measured before the [per-source thresholds](benchmarks/README
 chosen on separate tuning data. With them, NotInject false blocks on users' own messages fall from 37.4% to 32.7% on
 its test half, and tool results catch 84.8% of safe-guard's test attacks instead of 83.1%.
 
+## Latency: direct versus through the proxy
+
+27 new prompts were each sent directly to Groq and through the proxy, with the caches missing
+([details](docs/latency/README.md)):
+
+| What the user waits for | Direct | Through the proxy | Added |
+|---|---|---|---|
+| Whole answer | 603 ms | 727 ms | **+164 ms** |
+| First token of a stream | 419 ms | 573 ms | **+162 ms** |
+| Same question again (cache hit) | 603 ms | 76 ms | **−527 ms** |
+
+Of the added time, the security scan is 77 ms, writing the answer to the semantic cache is 49 ms (still on the
+response path) and the cache lookup is 19 ms. That is 27–38% on a very fast provider like Groq, and under 15% for
+typical models that take 1–3 s. Long prompts are the exception: scanning a 2,000-character document takes about
+0.9 s.
+
 ## Load test results
 
 **Setup.**
@@ -708,8 +725,9 @@ deploy/helm/      Helm chart for Kubernetes
 migrations/       Alembic schema migrations for the control plane
 docs/             SLA, security, data handling, operations runbook, SOC 2 readiness
 docs/demo/        Demo video, GIF preview, screenshots and the end-to-end report
+docs/latency/     Direct-versus-proxy latency measurements
 docs/screenshots/ API docs screenshot
-load_test/        Locust load test, security evaluation, public-dataset benchmark harness
+load_test/        Locust load test, security evaluation, public-dataset benchmark harness, latency comparison
 benchmarks/       Public-dataset benchmarks: download scripts, PII benchmark, results
 tests/            Unit, integration and red-team tests
 ```
