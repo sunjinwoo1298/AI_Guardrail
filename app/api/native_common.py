@@ -47,12 +47,16 @@ class TextSlots:
 
     def __init__(self):
         self.slots: List[Tuple[Any, Any]] = []
+        self.sources: List[str] = []
         self.media: List[str] = []
 
-    def add(self, container, key) -> None:
+    def add(self, container, key, source: str = "user") -> None:
+        """``source``: "user" for the end user's own text, "untrusted" for tool results
+        and documents (see risk_engine.injection_threshold)."""
         value = container.get(key) if isinstance(container, dict) else None
         if isinstance(value, str) and value.strip():
             self.slots.append((container, key))
+            self.sources.append(source)
 
     def texts(self) -> List[str]:
         return [container[key] for container, key in self.slots]
@@ -80,7 +84,7 @@ async def guard_input(request: Request, payload: dict, slots: TextSlots, *, tool
     segments = [(k, None, text) for k, text in enumerate(texts)]
     loop = asyncio.get_running_loop()
     risk, pii, signals, by_segment = await loop.run_in_executor(
-        sm._SCAN_EXECUTOR, contextvars.copy_context().run, sm._score_segments, segments)
+        sm._SCAN_EXECUTOR, contextvars.copy_context().run, sm._score_segments, segments, list(slots.sources))
     threshold = get_app_policy(app_context.get()).get("max_risk_score")
     injection_blocked = (sm.should_block_prompt(risk, signals) if threshold is None
                          else sm.should_block_prompt(risk, signals, max_risk_score=float(threshold)))

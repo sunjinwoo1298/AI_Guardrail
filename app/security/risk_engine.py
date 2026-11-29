@@ -10,6 +10,8 @@ from app.core.config import (
     BLOCK_HIGH_RISK_PROMPTS,
     BLOCK_PROMPT_INJECTION,
     ENABLE_PII_MASKING,
+    INJECTION_THRESHOLD_UNTRUSTED,
+    INJECTION_THRESHOLD_USER,
     MASKED_PII_RISK_CAP,
     MAX_BEHAVIOR_RISK_SCORE,
     MAX_RISK_SCORE,
@@ -33,6 +35,28 @@ _CREDENTIAL_PHRASE = re.compile(
     r"|\[API_KEY\]",
     re.IGNORECASE,
 )
+
+
+# Where a piece of text came from. The end user's own messages and untrusted content
+# (tool / function results, documents, MCP output) get different classifier thresholds.
+SOURCE_USER = "user"
+SOURCE_UNTRUSTED = "untrusted"
+# Added to the injection signals when the classifier alone flags the text, so the verdict
+# blocks at the source's threshold instead of only through the combined risk score.
+CLASSIFIER_SIGNAL = "classifier"
+
+
+def injection_threshold(source: str = SOURCE_USER) -> float:
+    """Classifier score that blocks text from ``source``: the project's policy
+    (injection.user_threshold / untrusted_threshold) or the global default."""
+    from app.control.policy import policy_for
+
+    injection = policy_for(app_context.get()).injection
+    if source == SOURCE_UNTRUSTED:
+        own = injection.untrusted_threshold
+        return INJECTION_THRESHOLD_UNTRUSTED if own is None else own
+    own = injection.user_threshold
+    return INJECTION_THRESHOLD_USER if own is None else own
 
 
 def _injection_allow_patterns() -> list:
@@ -89,7 +113,11 @@ def _behavior_risk(prompt: str) -> Tuple[float, dict]:
         return 0.0, {"behavior_count": 0, "behavior_risk": 0.0}
 
 
-def calculate_risk_score(text: str) -> Tuple[float, list, list]:
+def calculate_risk_score(text: str, source: str = SOURCE_USER) -> Tuple[float, list, list]:
+    """(risk score, PII detections, injection signals) for one piece of text.
+
+    ``source`` is SOURCE_USER for the end user's own text and SOURCE_UNTRUSTED for tool
+    results and documents; it picks the classifier threshold (injection_threshold)."""
     tracer = trace.get_tracer("ai_guardrail_proxy") if trace else None
     span_ctx = tracer.start_as_current_span("security.risk_engine") if tracer else None
     # start_as_current_span() returns a context manager; the span is what __enter__
@@ -107,8 +135,11 @@ def calculate_risk_score(text: str) -> Tuple[float, list, list]:
             classifier_text = _strip_allowed(_classifier_view(text, pii_detections), allow_patterns)
         elif injection_text != text:
             classifier_text = injection_text
-        injection_result = score_prompt_injection(injection_text, classifier_text=classifier_text)
-        injection_detections = injection_result.get("signals", [])
+        injection_result = score_prompt_injection(injection_text, classifier_text=classifier_text,
+                                                  threshold=injection_threshold(source))
+        injection_detections = list(injection_result.get("signals", []))
+        if injection_result.get("is_injection") and not injection_detections:
+            injection_detections.append(CLASSIFIER_SIGNAL)
 
         pii_risk = 0.0
         pii_types = set()

@@ -293,6 +293,7 @@ python -m app.control.cli bootstrap --org acme --project support-bot   # prints 
 | `mode` | `enforce` (default) or `monitor`. In monitor mode requests the policy would block are forwarded and recorded as `would_block`, so a customer can roll out safely and tune first |
 | `injection.action` | `block`, `flag` (forward and record) or `off` |
 | `injection.allow_patterns` | Regexes removed before injection scanning, to fix known false positives without turning detection off |
+| `injection.user_threshold`, `injection.untrusted_threshold` | Classifier score that blocks the user's own messages, and tool results / documents (defaults `INJECTION_THRESHOLD_USER=0.97`, `INJECTION_THRESHOLD_UNTRUSTED=0.5`) |
 | `pii.action` | `mask` (default), `block`, `flag` or `off`; `allow_entities` lists types this project may send unmasked |
 | `deny` | Keyword or regex rules, each `block` or `flag`. Regexes with nested quantifiers are refused (ReDoS) |
 | `cache` | Turn exact or semantic answer sharing off for projects with per-user data |
@@ -412,7 +413,8 @@ Model names are `<provider>/<model>`:
 **How a decision is made.**
 
 - A regex tripwire match (for example "ignore all previous instructions", `<|im_start|>system`) blocks immediately.
-- A local-classifier verdict blocks the request. Apps that prefer fewer false blocks over catching every attack can opt in to a Llama Prompt Guard 2 second opinion (`"injection_verifier": true` in `APP_POLICIES`). It is off by default because it overrules real attacks ([evaluation](#security-evaluation)); if it is unreachable, the block stands.
+- A local-classifier verdict blocks the request when its score reaches the threshold for where the text came from. The user's own messages need **0.97**: a user typing an attack mostly attacks their own session, and harmless requests full of words like "ignore" or "unfiltered" are common. Tool and function results, documents and MCP output need **0.5**, because an attacker can plant text there. Both thresholds were chosen on tuning data ([benchmarks](benchmarks/README.md#thresholds-by-source)), and each project can set its own. If your application pastes retrieved documents into the user message, set `injection.user_threshold` lower, or send them as tool results.
+- Apps that prefer fewer false blocks over catching every attack can opt in to a Llama Prompt Guard 2 second opinion (`"injection_verifier": true` in `APP_POLICIES`). It is off by default because it overrules real attacks ([evaluation](#security-evaluation)); if it is unreachable, the block stands.
 - PII adds to the risk score, but when masking is on (the default) PII alone never blocks a request; it is masked instead (`MASKED_PII_RISK_CAP=0.4`).
 - Repeating the same probe within five minutes raises its risk (behaviour scoring in Redis).
 - If the security check itself errors, the request is rejected with `503` and is never sent to a model unchecked.
@@ -446,7 +448,7 @@ Model names are `<provider>/<model>`:
 | `GET` | `/v1/models` | Configured models in OpenAI list format |
 | `POST` | `/generate` | `{"prompt": "..."}`; returns the answer plus guardrail metadata (risk score, PII, cache, cost, tokens) |
 | `POST` | `/stream` | Same as `/generate`, as server-sent events; the last event is `{"__meta": {...}}` |
-| `POST` | `/v1/guard/scan` | Standalone scan, no model call: `{"input": "..."}` or `{"messages": [...]}`, optional `"direction": "output"`; returns `action`, `reasons`, detections and a sanitized copy |
+| `POST` | `/v1/guard/scan` | Standalone scan, no model call: `{"input": "..."}` or `{"messages": [...]}`, optional `"direction": "output"` and, for `input`, `"source": "untrusted"` for a tool result or document; returns `action`, `reasons`, detections and a sanitized copy |
 | `POST` | `/v1/messages` | Anthropic Messages API, guarded (streaming supported) |
 | `POST` | `/v1/responses` | OpenAI Responses API, guarded (streaming supported) |
 | `POST/GET/DELETE` | `/mcp/{name}` | MCP gateway (Streamable HTTP) to a server in the project's `mcp_servers` |
@@ -473,6 +475,7 @@ All settings are environment variables (usually in `.env`). The most important o
 | `ENABLE_PII_MASKING` | `true` | Mask PII instead of sending it on |
 | `PII_ENTITIES` | identifiers only | Presidio entity types treated as PII |
 | `INJECTION_VERIFIER_ENABLED` | `false` | Llama Prompt Guard 2 second opinion for all apps (or per app via `APP_POLICIES`) |
+| `INJECTION_THRESHOLD_USER`, `INJECTION_THRESHOLD_UNTRUSTED` | `0.97`, `0.5` | Injection classifier score that blocks the user's own text, and tool results / documents |
 | `MAX_PROMPT_CHARS`, `MAX_RESPONSE_CHARS` | `4000`, `12000` | Size limits |
 | `CACHE_TTL_SECONDS`, `CACHE_SIMILARITY_THRESHOLD` | `3600`, `0.10` | Cache lifetime and max semantic distance (0.15 let different questions share an answer) |
 | `SECURITY_SCAN_THREADS`, `ONNX_INTRA_OP_THREADS` | `4`, `1` | Parallel security scans per process, and CPU threads per model inference |
@@ -601,6 +604,10 @@ for injection and 2,000 documents for PII masking. It downloads the data and run
 Direct attacks are caught with almost no false blocks. Subtle ones mostly get through, and harmless prompts that use
 words like "ignore" or "unfiltered" are often blocked. The [benchmark notes](benchmarks/README.md) explain each
 result and the possible overlap with the classifier's training data.
+
+These numbers were measured before the [per-source thresholds](benchmarks/README.md#thresholds-by-source), which were
+chosen on separate tuning data. With them, NotInject false blocks on users' own messages fall from 37.4% to 32.7% on
+its test half, and tool results catch 84.8% of safe-guard's test attacks instead of 83.1%.
 
 ## Load test results
 

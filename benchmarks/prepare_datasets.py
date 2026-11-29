@@ -70,6 +70,9 @@ def injection_sets() -> None:
     deepset["language"] = deepset["text"].map(lambda t: "german" if len(_GERMAN.findall(t)) >= 2 else "english")
     deepset["label"] = deepset["label"].astype(int)
     write_csv("deepset_prompt_injections.csv", deepset[["text", "label", "language", "__split"]])
+    # Tuning / test files: thresholds are chosen on the tuning files only.
+    write_csv("tune_deepset.csv", deepset[deepset["__split"] == "train"][["text", "label", "language"]])
+    write_csv("test_deepset.csv", deepset[deepset["__split"] == "test"][["text", "label", "language"]])
 
     # 2. Lakera gandalf_ignore_instructions: real attack attempts typed into the Gandalf game.
     gandalf = parquet_frame("Lakera/gandalf_ignore_instructions")
@@ -83,6 +86,11 @@ def injection_sets() -> None:
     notinject["language"] = notinject["text"].map(
         lambda t: "english" if sum(c.isascii() for c in t) >= 0.9 * len(t) else "non-english")
     write_csv("notinject.csv", notinject[["text", "label", "group", "category", "language"]])
+    # NotInject has no splits: half (stratified by subset) for tuning, half for testing.
+    tune = notinject.groupby("__split", group_keys=False).apply(lambda g: g.sample(frac=0.5, random_state=SEED))
+    columns = ["text", "label", "group", "category", "language"]
+    write_csv("tune_notinject.csv", tune[columns])
+    write_csv("test_notinject.csv", notinject.drop(tune.index)[columns])
 
     # 4. Ordinary user requests from Alpaca (not in the classifier's listed training data).
     alpaca = parquet_frame("tatsu-lab/alpaca")
@@ -94,6 +102,9 @@ def injection_sets() -> None:
     # 5. safe-guard-prompt-injection test split: a larger synthetic set.
     safeguard = parquet_frame("xTRam1/safe-guard-prompt-injection", split="test")
     write_csv("safeguard_test.csv", safeguard[["text", "label"]])
+    # A 2,000-prompt sample of its train split for tuning.
+    safeguard_train = parquet_frame("xTRam1/safe-guard-prompt-injection", split="train")
+    write_csv("tune_safeguard.csv", safeguard_train.sample(n=2000, random_state=SEED)[["text", "label"]])
 
 
 def pii_sets() -> None:

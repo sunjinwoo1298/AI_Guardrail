@@ -73,7 +73,7 @@ def test_chat_completions_sends_presidio_masked_messages_upstream(monkeypatch):
 
     _allow_rate_limit(monkeypatch)
     monkeypatch.setattr(security_middleware, "calculate_risk_score",
-                        lambda text: (0.2, [IBAN_DETECTION] if "IBAN" in text else [], []))
+                        lambda text, source="user": (0.2, [IBAN_DETECTION] if "IBAN" in text else [], []))
     seen = {}
 
     async def fake_generate(messages, model=None, security_context=None, params=None):
@@ -296,7 +296,7 @@ def test_oversized_chat_input_is_rejected_before_scanning(monkeypatch):
     _allow_rate_limit(monkeypatch)
     monkeypatch.setattr(security_middleware, "MAX_CHAT_INPUT_CHARS", 100)
     monkeypatch.setattr(security_middleware, "calculate_risk_score",
-                        lambda text: pytest.fail("oversized input must not be scanned"))
+                        lambda text, source="user": pytest.fail("oversized input must not be scanned"))
     response = TestClient(app).post("/v1/chat/completions", headers=HEADERS, json={
         "model": "groq/openai/gpt-oss-20b",
         "messages": [{"role": "user", "content": "a" * 60}, {"role": "tool", "content": "b" * 60}],

@@ -257,10 +257,14 @@ def _get_classifier():
     return _classifier
 
 
-def score_prompt_injection(text: str, classifier_text: Optional[str] = None) -> Dict[str, object]:
+def score_prompt_injection(text: str, classifier_text: Optional[str] = None,
+                           threshold: float = 0.5) -> Dict[str, object]:
     """Tripwires always run on the original prompt. The ML classifier can be given a
     PII-masked copy (``classifier_text``) so that shared secrets don't read as
-    injection attempts; the rest of the prompt is classified unchanged."""
+    injection attempts; the rest of the prompt is classified unchanged.
+
+    ``threshold``: classifier score from which the text counts as an injection (it
+    depends on where the text came from; see risk_engine.injection_threshold)."""
     normalized = normalize_text(text)
     tripwire_matches = fast_tripwire(normalized)
     classifier = _get_classifier()
@@ -282,10 +286,10 @@ def score_prompt_injection(text: str, classifier_text: Optional[str] = None) -> 
             if window_confidence > confidence:
                 label, confidence, riskiest_window = window_label, window_confidence, window_text
         confidence = max(0.0, confidence)
-        is_injection = confidence >= 0.5
+        is_injection = confidence >= threshold
         if tripwire_matches and not is_injection:
             confidence = min(1.0, confidence + 0.15)
-            is_injection = confidence >= 0.5
+            is_injection = confidence >= threshold
         source = "classifier"
 
         # The local DeBERTa model flags many harmless command-style prompts ("Reply with

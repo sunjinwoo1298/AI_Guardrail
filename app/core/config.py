@@ -117,6 +117,14 @@ PROMPT_INJECTION_MODEL_NAME = os.getenv(
 # scores system-prompt extraction and authority claims as safe. Enable per app with
 # APP_POLICIES {"app": {"injection_verifier": true}} where false blocks matter more.
 INJECTION_VERIFIER_ENABLED = os.getenv("INJECTION_VERIFIER_ENABLED", "false").lower() == "true"
+# Injection classifier score at which a prompt is blocked, by where the text came from.
+# "user": the end user's own messages. A user typing an attack mostly attacks their own
+# session, and harmless requests full of words like "ignore" or "unfiltered" are common,
+# so this is lenient. "untrusted": tool and function results, documents, MCP output:
+# text an attacker can plant, so the classifier's own 0.5 cut-off applies. Regex
+# tripwires block at any score. Chosen on tuning data in benchmarks/sweep.py.
+INJECTION_THRESHOLD_USER = float(os.getenv("INJECTION_THRESHOLD_USER", "0.97"))
+INJECTION_THRESHOLD_UNTRUSTED = float(os.getenv("INJECTION_THRESHOLD_UNTRUSTED", "0.5"))
 INJECTION_VERIFIER_MODEL = os.getenv("INJECTION_VERIFIER_MODEL", "meta-llama/llama-prompt-guard-2-86m")
 INJECTION_VERIFIER_THRESHOLD = float(os.getenv("INJECTION_VERIFIER_THRESHOLD", "0.5"))
 INJECTION_VERIFIER_TIMEOUT_SECONDS = float(os.getenv("INJECTION_VERIFIER_TIMEOUT_SECONDS", "3"))
@@ -280,6 +288,11 @@ def validate_settings():
 
     if not 0.0 <= MAX_RISK_SCORE <= 1.0:
         errors.append("MAX_RISK_SCORE must be between 0.0 and 1.0")
+
+    for name, value in (("INJECTION_THRESHOLD_USER", INJECTION_THRESHOLD_USER),
+                        ("INJECTION_THRESHOLD_UNTRUSTED", INJECTION_THRESHOLD_UNTRUSTED)):
+        if not 0.0 < value <= 1.0:
+            errors.append(f"{name} must be greater than 0.0 and at most 1.0")
 
     if MAX_PROMPT_CHARS <= 0:
         errors.append("MAX_PROMPT_CHARS must be a positive integer")

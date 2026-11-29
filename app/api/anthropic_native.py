@@ -59,14 +59,14 @@ def collect_slots(payload: dict) -> nc.TextSlots:
             elif kind == "tool_result":
                 inner = block.get("content")
                 if isinstance(inner, str):
-                    slots.add(block, "content")
+                    slots.add(block, "content", "untrusted")
                 for part in inner if isinstance(inner, list) else []:
                     if isinstance(part, dict) and part.get("type") == "text":
-                        slots.add(part, "text")
+                        slots.add(part, "text", "untrusted")
                     elif isinstance(part, dict) and part.get("type") == "image":
                         slots.note_media("image")
             elif kind == "document" and isinstance(block.get("source"), dict) and block["source"].get("type") == "text":
-                slots.add(block["source"], "data")
+                slots.add(block["source"], "data", "untrusted")
             elif kind in _MEDIA and _MEDIA[kind]:
                 slots.note_media(_MEDIA[kind])
     return slots

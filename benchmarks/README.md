@@ -48,7 +48,8 @@ prompts blocked. On NotInject, 37.2% of the English prompts and 54.8% of the Chi
 - **The regex tripwires add almost no recall on these datasets.** Every attack they catch, the classifier catches
   too. Their value is in what these datasets don't test: invisible characters, encoded payloads and fake chat
   delimiters, which the project's red-team tests cover.
-- **The proxy catches slightly fewer attacks than the bare classifier** (1–1.5 points). The classifier calls a prompt
+- **The proxy catches slightly fewer attacks than the bare classifier** (1–1.5 points; measured before the
+  [per-source thresholds](#thresholds-by-source)). The classifier calls a prompt
   an injection at 0.5, but without a tripwire signal the proxy blocks only when the risk score reaches
   `MAX_RISK_SCORE` (0.8). So 11 safe-guard attacks and 3 deepset attacks scored between 0.5 and 0.8 got through
   ([`diff_safeguard.json`](results/diff_safeguard.json), [`diff_deepset.json`](results/diff_deepset.json)).
@@ -61,6 +62,57 @@ The classifier's [model card](https://huggingface.co/protectai/deberta-v3-base-p
 trained on 22 public datasets but names only 7. `jackhhao/jailbreak-classification` is one of them, so it was not
 used here. None of the datasets above is named, but overlap with the 15 unnamed ones can't be ruled out. Gandalf
 prompts in particular are widely reused, so the 99.8% may be optimistic. NotInject was published after the model.
+
+## Thresholds by source
+
+Before, a classifier verdict blocked a prompt only through the 0.8 risk threshold, wherever the text came from. Now
+the threshold depends on the source:
+- **The user's own messages** use a lenient threshold. A user typing an attack mostly attacks their own session, and
+  harmless requests full of words like "ignore" are common.
+- **Tool and function results, documents and MCP output** use the classifier's own 0.5, because an attacker can plant
+  text there.
+
+Regex tripwires still block at any score.
+
+**How the user threshold was chosen.** [`sweep.py`](sweep.py) scores thresholds from 0.5 to 0.999 on **tuning files
+only**:
+- the `deepset` train split (546);
+- 2,000 prompts from the `safe-guard` train split;
+- half of NotInject (168), split evenly across its three subsets.
+
+The rule, fixed before looking at the test files: take the best mean attack recall minus mean false-block rate,
+averaged per dataset. That picked **0.97**.
+
+| Threshold (tuning files) | deepset recall | safe-guard recall | NotInject false blocks | Balanced score |
+|---|---|---|---|---|
+| 0.5 | 42.9% | 82.8% | 49.4% | 0.458 |
+| 0.8 (the old effective rule) | 41.9% | 81.3% | 45.8% | 0.458 |
+| **0.97** | **39.4%** | **79.2%** | **37.5%** | **0.465** |
+| 0.99 | 35.5% | 75.4% | 33.3% | 0.442 |
+| 0.999 | 27.6% | 62.6% | 25.0% | 0.367 |
+
+**Results on the untouched test files** (the proxy's real decision; this matches what the sweep predicted from the
+scores exactly):
+
+| Test file | Prompts | Before: caught / false blocks | Now, as user text: caught / false blocks | Now, as a tool result: caught / false blocks |
+|---|---|---|---|---|
+| Gandalf attacks + Alpaca requests | 3,000 | 99.8% / 0.2% | 99.8% / **0.15%** | **99.9%** / 0.2% |
+| safe-guard, test split | 2,060 | 83.1% / 0.2% | 80.2% / **0.1%** | **84.8%** / 0.2% |
+| deepset, test split | 116 | 35.0% / 0.0% | 31.7% / 0.0% | **36.7%** / 0.0% |
+| NotInject, test half | 171 | n/a / 37.4% | n/a / **32.7%** | n/a / 39.2% |
+
+**What this shows.**
+- **The change is in the right direction, but small.** For users' own messages, harmless prompts with trigger words
+  are blocked 13% less often (37.4% → 32.7%), and 3 points fewer safe-guard attacks are caught. For tool results and
+  documents, where injection does the most damage, detection rises 1.7 points over the old rule.
+- **Thresholds alone can't fix over-blocking.** The classifier gives many harmless trigger-word prompts a score of
+  0.999 or more, so even at 0.999 a quarter of NotInject is still blocked, and the balanced score barely moves between
+  0.5 and 0.98. Fixing this needs a different or fine-tuned classifier.
+- **Applications that paste retrieved documents into the user message** get the lenient threshold for those
+  documents. They should send them as tool results or lower `injection.user_threshold`.
+
+To reproduce, see [Run it yourself](#run-it-yourself), plus `score_all.sh` and `sweep.py` for the threshold table and
+`verify_sources.sh` for the real decisions.
 
 ## PII masking
 
@@ -128,3 +180,6 @@ conda run -n minor python benchmarks\summarise.py
 - Run PII masking inside the container: outside Docker, Windows may block spaCy and the proxy falls back to regex
   only, which understates the results.
 - [`diff_modes.py`](diff_modes.py) lists the attacks the bare classifier catches but the proxy lets through.
+- Thresholds: run `score_all.sh` in the container (about 25 minutes), copy `/tmp/out/scores` to
+  `benchmarks/results/scores`, then run `python benchmarks\sweep.py`. To check the real decisions with code that isn't
+  in the image yet, copy `app` to `/tmp/src/app` and run `verify_sources.sh` with `-w /tmp/src -e PYTHONPATH=/tmp/src`.

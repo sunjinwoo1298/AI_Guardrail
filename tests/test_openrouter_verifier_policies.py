@@ -249,7 +249,7 @@ def test_policy_risk_threshold_is_applied(monkeypatch, named_app):
     import app.middleware.security_middleware as security_middleware
 
     _allow_rate_limit(monkeypatch)
-    monkeypatch.setattr(security_middleware, "calculate_risk_score", lambda text: (0.35, [], []))
+    monkeypatch.setattr(security_middleware, "calculate_risk_score", lambda text, source="user": (0.35, [], []))
     response = TestClient(app).post("/v1/chat/completions", headers=HEADERS, json={
         "model": "groq/openai/gpt-oss-20b", "messages": [{"role": "user", "content": "hi"}]})
     assert response.status_code == 403  # 0.35 >= the app's 0.3 threshold (global is 0.8)

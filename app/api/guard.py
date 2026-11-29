@@ -48,6 +48,10 @@ class GuardScanRequest(BaseModel):
     # Tool calls proposed by the model, OpenAI style ({"function": {"name", "arguments"}})
     # or flat ({"name", "arguments"}). Checked against policy.tools.
     tool_calls: Optional[List[Dict[str, Any]]] = Field(default=None, max_length=50)
+    # Where ``input`` came from: "user" (the end user's own text) or "untrusted" (a tool
+    # result, document or web page), which is checked with a stricter threshold.
+    # ``messages`` take it from each message's role.
+    source: Literal["user", "untrusted"] = "user"
 
     @model_validator(mode="after")
     def _one_of(self):
@@ -109,12 +113,14 @@ async def guard_scan(request: Request, body: GuardScanRequest):
     if body.direction == "input" and (body.input is not None or body.messages is not None):
         if body.messages is not None:
             segments = sm._untrusted_segments(body.messages)
+            sources = sm.segment_sources(body.messages, segments)
         else:
             segments = [(0, None, body.input)]
+            sources = [body.source]
         texts = [t for _, _, t in segments]
         if sum(len(t) for t in texts) > limit:
             return _too_long(sum(len(t) for t in texts), limit)
-        risk, pii, signals, by_segment = await _in_scan_pool(sm._score_segments, segments)
+        risk, pii, signals, by_segment = await _in_scan_pool(sm._score_segments, segments, sources)
         threshold = get_app_policy(app_context.get()).get("max_risk_score")
         injection_blocked = (sm.should_block_prompt(risk, signals) if threshold is None
                              else sm.should_block_prompt(risk, signals, max_risk_score=float(threshold)))

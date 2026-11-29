@@ -10,7 +10,7 @@ def _allow_everything(monkeypatch):
     import app.middleware.security_middleware as security_middleware
 
     monkeypatch.setattr(auth_middleware, "check_and_consume", lambda *a, **k: type("R", (), {"allowed": True})())
-    monkeypatch.setattr(security_middleware, "calculate_risk_score", lambda text: (0.0, [], []))
+    monkeypatch.setattr(security_middleware, "calculate_risk_score", lambda text, source="user": (0.0, [], []))
 
 
 def _degraded_meta():
