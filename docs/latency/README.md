@@ -94,29 +94,38 @@ Where the time went in the traces:
 Raw data: [`before_fixes.json`](before_fixes.json), [`after_fixes.json`](after_fixes.json) and their `*_trace.json`
 breakdowns.
 
-## Long prompts are slow
+## Long prompts
 
-The same checks run alone (`/v1/guard/scan`, no model call), 20 times each:
+The injection classifier dominates long texts: one 1,500-character window (~265 tokens) takes about **0.8 s** on one
+CPU thread, against 45 ms for PII detection and 1 ms for the regex checks. Long text is read in overlapping windows,
+and they used to be classified one after another, the first one long and the last one short.
 
-| Input | Median | 90th percentile |
-|---|---|---|
-| Short question | 44 ms | 48 ms |
-| Short message with an email and a phone number | 66 ms | 78 ms |
-| **2,000-character document** | **930 ms** | 976 ms |
+Two changes:
+- **Equal windows:** the same number of windows, now of equal size. A 2,000-character text is two windows of about
+  1,100 characters, instead of 1,500 + 700.
+- **Classified in parallel:** a pool shared by all requests (`INJECTION_WINDOW_THREADS`: 4, or the number of CPUs if fewer) classifies a
+  text's windows at the same time. The pool is bounded, so long documents from many requests can't take more than 4
+  extra threads between them. Short prompts (one window) don't use it.
 
-The classifier reads long text in overlapping windows, one after another, and Presidio's cost grows with length. An
-application that sends retrieved documents (RAG) or long tool results would add close to a second per request. This
-is the proxy's largest latency problem.
+| Input | Security scan before | After | Through `/v1/guard/scan` before | After |
+|---|---|---|---|---|
+| Short question | 45 ms | 51 ms | 44 ms | 57 ms |
+| 2,000 characters (2 windows) | 1,185 ms | **688 ms** | 930 ms | **701 ms** |
+| 6,000 characters (5 windows) | 3,725 ms | **2,023 ms** | not measured | **2,048 ms** |
+
+"Security scan" is `calculate_risk_score` timed inside the container (median of 10). The short-question figures are
+within run-to-run noise. Long documents are still slow, because each window costs about 0.6–0.7 s of single-thread
+CPU. The next steps would be an int8-quantised classifier (needs the `onnx` package and a fresh run of the detection
+benchmarks), or shorter windows for more parallelism (also needs re-benchmarking, since the classifier then sees
+less context).
 
 ## How to reduce it further
 
-The first two items, writing the cache after responding and computing the embedding alongside the scan, are done
-(see [After the two quick fixes](#after-the-two-quick-fixes)). Still open:
+Done: writing the cache after responding, computing the embedding alongside the scan
+([quick fixes](#after-the-two-quick-fixes)), and parallel, equal windows for long text ([long prompts](#long-prompts)).
+Still open:
 
-1. **Batch the classifier windows for long text** (most of the 930 ms). Classify all windows of a document in one
-   ONNX call instead of one call per window, and skip Presidio's NLP step for parts that are clearly not personal
-   data.
-2. **A faster classifier:** an int8-quantised ONNX model, or a GPU, could roughly halve the 77 ms scan. Check the
+1. **A faster classifier:** an int8-quantised ONNX model, or a GPU, could roughly halve the 77 ms scan. Check the
    detection rates again with [the benchmarks](../../benchmarks/README.md) before switching.
 
 

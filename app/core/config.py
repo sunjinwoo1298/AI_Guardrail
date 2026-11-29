@@ -196,6 +196,9 @@ MAX_CHAT_INPUT_CHARS = int(os.getenv("MAX_CHAT_INPUT_CHARS", "32000"))
 # overlapping windows of this many characters (~400 tokens of English).
 INJECTION_SCAN_WINDOW_CHARS = int(os.getenv("INJECTION_SCAN_WINDOW_CHARS", "1500"))
 INJECTION_SCAN_OVERLAP_CHARS = int(os.getenv("INJECTION_SCAN_OVERLAP_CHARS", "200"))
+# Threads shared by all requests for classifying the windows of long texts in parallel
+# (1: one window after another, as before).
+INJECTION_WINDOW_THREADS = int(os.getenv("INJECTION_WINDOW_THREADS", str(min(4, os.cpu_count() or 1))))
 # Provider HTTP timeouts. The adapters used a hardcoded 30 s and ignored config.
 PROVIDER_CONNECT_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_CONNECT_TIMEOUT_SECONDS", "5"))
 PROVIDER_READ_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_READ_TIMEOUT_SECONDS", "60"))
@@ -343,6 +346,8 @@ def validate_settings():
         errors.append("MAX_CHAT_INPUT_CHARS must be positive")
     if not 0 <= INJECTION_SCAN_OVERLAP_CHARS < INJECTION_SCAN_WINDOW_CHARS:
         errors.append("INJECTION_SCAN_OVERLAP_CHARS must be >= 0 and smaller than INJECTION_SCAN_WINDOW_CHARS")
+    if INJECTION_WINDOW_THREADS < 1:
+        errors.append("INJECTION_WINDOW_THREADS must be at least 1")
     if PROVIDER_CONNECT_TIMEOUT_SECONDS <= 0 or PROVIDER_READ_TIMEOUT_SECONDS <= 0:
         errors.append("PROVIDER_*_TIMEOUT_SECONDS must be positive")
     for app_name, policy in APP_POLICIES.items():

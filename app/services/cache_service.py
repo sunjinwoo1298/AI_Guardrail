@@ -302,13 +302,15 @@ async def cache_response(
                 span_ctx = tracer.start_as_current_span("cache.redis_write") if tracer else None
                 if span_ctx:
                     span_ctx.__enter__()
-                redis_client.setex(
-                    build_exact_cache_key(prompt, cache_model),
-                    CACHE_TTL_SECONDS,
-                    json.dumps(payload),
-                )
-                if span_ctx:
-                    span_ctx.__exit__(None, None, None)
+                try:
+                    redis_client.setex(
+                        build_exact_cache_key(prompt, cache_model),
+                        CACHE_TTL_SECONDS,
+                        json.dumps(payload),
+                    )
+                finally:  # a failed write must still close (and detach) its span
+                    if span_ctx:
+                        span_ctx.__exit__(None, None, None)
 
             await asyncio.wait_for(asyncio.to_thread(_redis_write), timeout=REDIS_TIMEOUT_SECONDS)
             record_cache_write("redis", "success")
@@ -322,15 +324,17 @@ async def cache_response(
             span_ctx = tracer.start_as_current_span("cache.semantic_write") if tracer else None
             if span_ctx:
                 span_ctx.__enter__()
-            collection = get_chroma_collection()
-            collection.add(
-                documents=[response],
-                embeddings=[embedding_for(prompt)],
-                metadatas=[_chroma_metadata(payload)],
-                ids=[str(uuid.uuid4())],
-            )
-            if span_ctx:
-                span_ctx.__exit__(None, None, None)
+            try:
+                collection = get_chroma_collection()
+                collection.add(
+                    documents=[response],
+                    embeddings=[embedding_for(prompt)],
+                    metadatas=[_chroma_metadata(payload)],
+                    ids=[str(uuid.uuid4())],
+                )
+            finally:
+                if span_ctx:
+                    span_ctx.__exit__(None, None, None)
 
         await asyncio.wait_for(asyncio.to_thread(_semantic_write), timeout=CHROMA_TIMEOUT_SECONDS)
         record_cache_write("semantic", "success")

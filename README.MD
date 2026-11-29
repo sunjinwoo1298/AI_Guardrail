@@ -479,6 +479,7 @@ All settings are environment variables (usually in `.env`). The most important o
 | `INJECTION_THRESHOLD_USER`, `INJECTION_THRESHOLD_UNTRUSTED` | `0.97`, `0.5` | Injection classifier score that blocks the user's own text, and tool results / documents |
 | `MAX_PROMPT_CHARS`, `MAX_RESPONSE_CHARS` | `4000`, `12000` | Size limits |
 | `CACHE_TTL_SECONDS`, `CACHE_SIMILARITY_THRESHOLD` | `3600`, `0.10` | Cache lifetime and max semantic distance (0.15 let different questions share an answer) |
+| `INJECTION_WINDOW_THREADS` | `4` (or the CPU count if lower) | Threads shared by all requests for classifying the windows of long texts in parallel (`1`: one after another) |
 | `CACHE_WRITE_IN_BACKGROUND`, `EMBEDDING_PREFETCH` | `true`, `true` | Store answers in the cache after responding, and embed the prompt while the security scan runs (latency fixes; see [latency](docs/latency/README.md)) |
 | `SECURITY_SCAN_THREADS`, `ONNX_INTRA_OP_THREADS` | `4`, `1` | Parallel security scans per process, and CPU threads per model inference |
 | `WEB_CONCURRENCY` | `1` | Uvicorn worker processes (see [Load test results](#load-test-results)) |
@@ -626,8 +627,9 @@ Of the added time, the security scan was 77 ms, writing the answer to the semant
 19 ms. Cache writes now run after the response, and the prompt's embedding is computed while the scan runs. In a
 same-session comparison this cut the added time from 240 to 143 ms per call, and from 185 to 72 ms to the first
 streamed token ([details](docs/latency/README.md#after-the-two-quick-fixes)). That is about 25% on a very fast provider
-like Groq, and under 10% for typical models that take 1–3 s. Long prompts are the exception: scanning a
-2,000-character document takes about 0.9 s.
+like Groq, and under 10% for typical models that take 1–3 s. Long prompts are the exception: the injection classifier
+takes about 0.6–0.8 s per 1,500-character window. Windows are now equal-sized and classified in parallel, so a
+2,000-character document is scanned in about 0.7 s (was 0.9–1.2 s) and a 6,000-character one in about 2 s (was 3.7 s).
 
 ## Load test results
 

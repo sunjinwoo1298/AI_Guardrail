@@ -413,6 +413,30 @@ async def _open_stream(messages: list[dict], model: str, params: Optional[dict] 
     return replay()
 
 
+class _DetachedSpan:
+    """A span that is never made the current span, for code that yields while it is open.
+
+    ``start_as_current_span().__enter__()`` attaches a context token that must be detached
+    in the same contextvars Context. An async generator is resumed in whichever context
+    iterates it: the route reads the first streamed event itself, Starlette's response
+    task reads the rest. A current span opened before a yield and closed after it was
+    therefore detached in a different Context, and OpenTelemetry logged "Failed to detach
+    context" (the span still ended, but the error was logged on every such stream).
+    This span records its parent and timing the same way, without attaching anything.
+    """
+
+    def __init__(self, tracer, name: str):
+        self.span = tracer.start_span(name) if tracer else None
+
+    def __enter__(self):
+        return self.span
+
+    def __exit__(self, *exc):
+        if self.span is not None:
+            self.span.end()
+        return False
+
+
 def _current_tracer():
     return trace.get_tracer("ai_guardrail_proxy") if trace else None
 
@@ -831,9 +855,9 @@ async def _stream_response(
                 cache_span.__exit__(None, None, None)
 
         if cache_type == "exact":
-            redaction_span = tracer.start_as_current_span("response.redaction") if tracer else None
-            if redaction_span:
-                redaction_span.__enter__()
+            # Yields while open: a span that is not made current (see _DetachedSpan).
+            redaction_span = _DetachedSpan(tracer, "response.redaction")
+            redaction_span.__enter__()
             try:
                 latency = time.time() - start_time
                 response_text = _truncate_response(sanitize_response(cached.get("response", "")))
@@ -888,13 +912,11 @@ async def _stream_response(
                 yield "metadata", metadata_payload
                 return
             finally:
-                if redaction_span:
-                    redaction_span.__exit__(None, None, None)
+                redaction_span.__exit__(None, None, None)
 
         if cache_type == "semantic":
-            redaction_span = tracer.start_as_current_span("response.redaction") if tracer else None
-            if redaction_span:
-                redaction_span.__enter__()
+            redaction_span = _DetachedSpan(tracer, "response.redaction")
+            redaction_span.__enter__()
             try:
                 latency = time.time() - start_time
                 response_text = _truncate_response(sanitize_response(cached.get("response", "")))
@@ -970,9 +992,9 @@ async def _stream_response(
                 yield "metadata", metadata_payload
                 return
             finally:
-                if redaction_span:
-                    redaction_span.__exit__(None, None, None)
+                redaction_span.__exit__(None, None, None)
 
+        degraded_meta = None
         model_span = tracer.start_as_current_span("model.call") if tracer else None
         if model_span:
             model_span.__enter__()
@@ -1013,11 +1035,14 @@ async def _stream_response(
                         security_metadata=security_metadata,
                         reason="model_unavailable"
                     )
-                    yield "metadata", degraded_meta
-                    return
         finally:
             if model_span:
                 model_span.__exit__(None, None, None)
+        # Yielded after the model span is closed: the span must not stay open across a
+        # yield (the generator may be resumed, or closed, in another context).
+        if degraded_meta is not None:
+            yield "metadata", degraded_meta
+            return
 
         full_response = ""
         provider_usage = None
