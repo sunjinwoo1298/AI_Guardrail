@@ -658,22 +658,24 @@ takes about 0.6–0.8 s per 1,500-character window. Windows are now equal-sized 
 | Groq `openai/gpt-oss-20b` | 1,000 requests/day, 8,000 tokens/minute | 12 warm-up + 32 paced live calls (one every ≥ 6 s, `max_tokens` 200, `reasoning_effort: low`, ~150 tokens each) |
 | OpenRouter free models | 50 requests/day | 4 calls, 30 s apart |
 
-**Results: 20 users for 5 minutes, final code.**
+**Results: 20 users for 5 minutes, current code** (per-source injection thresholds, background cache writes, embedding prefetch, parallel scan windows; rerun 29 Nov 2026).
 
 | Request type | Requests | Failures | Median | p95 | p99 |
 |---|---|---|---|---|---|
-| Exact cache hit | 1,514 | 0 | 87 ms | 200 ms | 300 ms |
-| Semantic cache hit | 437 | 0 | 89 ms | 180 ms | 230 ms |
-| PII masked (cached) | 404 | 0 | 120 ms | 220 ms | 280 ms |
-| Stream (cache hit) | 309 | 0 | 90 ms | 200 ms | 280 ms |
-| Attack blocked | 592 | 0 | 96 ms | 190 ms | 290 ms |
-| Tool-result injection blocked | 173 | 0 | 160 ms | 300 ms | 330 ms |
-| Bad key rejected | 194 | 0 | 5 ms | 11 ms | 47 ms |
-| Live model call (Groq) | 32 | 0 | 650 ms | 730 ms | 750 ms |
-| Live model call (OpenRouter free) | 4 | 0 | 3.1 s | 5.4 s | 5.4 s |
-| **All requests** | **3,659** | **0** | **92 ms** | **210 ms** | **490 ms** |
+| Exact cache hit | 1,530 | 0 | 77 ms | 190 ms | 270 ms |
+| Semantic cache hit | 480 | 0 | 81 ms | 200 ms | 300 ms |
+| PII masked (cached) | 392 | 0 | 100 ms | 220 ms | 300 ms |
+| Stream (cache hit) | 295 | 0 | 76 ms | 190 ms | 280 ms |
+| Attack blocked | 610 | 0 | 92 ms | 200 ms | 270 ms |
+| Tool-result injection blocked | 154 | 0 | 150 ms | 290 ms | 350 ms |
+| Bad key rejected | 191 | 0 | 4 ms | 8 ms | 40 ms |
+| Live model call (Groq) | 31 | 0 | 620 ms | 890 ms | 900 ms |
+| Live model call (OpenRouter free) | 4 | 0 | 1.4 s | 20 s | 20 s |
+| **All requests** | **3,687** | **0** | **83 ms** | **210 ms** | **370 ms** |
 
-Throughput was 12.2 requests/second. Most latency is the security scan: the ONNX classifier takes about 20–45 ms per prompt.
+Throughput was 12.3 requests/second. The previous run, before the threshold and latency changes, had 3,659 requests, 0 failures, a 92 ms median and a 490 ms p99. OpenRouter's free router picks a model for each call, so its times vary widely. Most latency is the security scan: the ONNX classifier takes about 20–45 ms per prompt.
+
+The first rerun had 4 failures: live calls were answered with a different question's cached answer ("…the immune system" got the answer cached for "…vaccines", at distance 0.110). The local `.env` still set `CACHE_SIMILARITY_THRESHOLD=0.15` from before the default was lowered to 0.10 (problem 5 below). With 0.10 the run had no failures. If your `.env` was copied from an older version, check this setting.
 
 **Capacity.** This 2-minute test used 50 users with no think time and cache-only traffic, so it made no provider calls:
 
