@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import re
 import time
 import uuid
@@ -269,6 +270,36 @@ def _upstream_client_error(exc: BaseException) -> Optional[HTTPException]:
                 "code": "upstream_client_error",
             })
     return None
+
+
+# Cache writes (embedding the prompt and adding it to ChromaDB: ~49 ms) used to finish
+# before the answer was returned. They now run as a background task, so the user doesn't
+# wait for them. A strong reference keeps each task alive until it is done; a write that
+# is still running at shutdown is lost, which only costs a future cache miss.
+CACHE_WRITE_IN_BACKGROUND = os.getenv("CACHE_WRITE_IN_BACKGROUND", "true").lower() == "true"
+_background_writes: set = set()
+
+
+async def _write_cache_quietly(kwargs: dict) -> None:
+    try:
+        await cache_response(**kwargs)
+    except Exception as exc:  # the cache is optional
+        logger.warning(f"Background cache write failed: {exc!r}")
+
+
+async def _store_in_cache(**kwargs) -> None:
+    if not CACHE_WRITE_IN_BACKGROUND:
+        await cache_response(**kwargs)
+        return
+    task = asyncio.create_task(_write_cache_quietly(kwargs))
+    _background_writes.add(task)
+    task.add_done_callback(_background_writes.discard)
+
+
+async def drain_cache_writes() -> None:
+    """Wait for pending background cache writes (tests, graceful shutdown)."""
+    while _background_writes:
+        await asyncio.gather(*list(_background_writes), return_exceptions=True)
 
 
 async def _lookup_cache(query: str, model: str, semantic: bool = True):
@@ -550,7 +581,7 @@ async def _generate_response(
                     estimated_cost=0.0
                 )
 
-                await cache_response(
+                await _store_in_cache(
                     prompt=query,
                     cache_model=cache_ns,
                     response=response_text,
@@ -686,7 +717,7 @@ async def _generate_response(
         )
 
         if query and cacheable:
-            await cache_response(
+            await _store_in_cache(
                 prompt=query,
                 cache_model=cache_ns,
                 response=response_text,
@@ -887,7 +918,7 @@ async def _stream_response(
                     estimated_cost=0.0
                 )
 
-                await cache_response(
+                await _store_in_cache(
                     prompt=query,
                     cache_model=cache_ns,
                     response=response_text,
@@ -1116,7 +1147,7 @@ async def _stream_response(
 
         # A streamed tool call is a per-conversation action, not a reusable answer.
         if query and full_response and not streamed_tool_calls:
-            await cache_response(
+            await _store_in_cache(
                 prompt=query,
                 cache_model=cache_ns,
                 response=sanitized_full_response,

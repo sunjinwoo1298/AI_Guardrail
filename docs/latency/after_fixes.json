@@ -1,0 +1,483 @@
+{
+  "measured_at": "2026-11-29 16:51",
+  "model": "openai/gpt-oss-20b",
+  "max_tokens": 210,
+  "reasoning_effort": "low",
+  "pairs": 29,
+  "normal_call_total": {
+    "direct": {
+      "n": 29,
+      "median_ms": 480.3,
+      "p90_ms": 546.9,
+      "mean_ms": 466.2,
+      "min_ms": 254.4,
+      "max_ms": 570.6
+    },
+    "proxy": {
+      "n": 29,
+      "median_ms": 622.3,
+      "p90_ms": 700.4,
+      "mean_ms": 613.2,
+      "min_ms": 431.0,
+      "max_ms": 975.9
+    },
+    "proxy_minus_direct": {
+      "n": 29,
+      "median_ms": 143.2,
+      "ci95_ms": [
+        73.3,
+        172.9
+      ]
+    }
+  },
+  "stream_first_token": {
+    "direct": {
+      "n": 29,
+      "median_ms": 417.7,
+      "p90_ms": 427.1,
+      "mean_ms": 359.3,
+      "min_ms": 103.0,
+      "max_ms": 455.1
+    },
+    "proxy": {
+      "n": 29,
+      "median_ms": 486.4,
+      "p90_ms": 574.2,
+      "mean_ms": 447.1,
+      "min_ms": 223.3,
+      "max_ms": 646.4
+    },
+    "proxy_minus_direct": {
+      "n": 29,
+      "median_ms": 72.4,
+      "ci95_ms": [
+        0.3,
+        152.8
+      ]
+    }
+  },
+  "stream_total": {
+    "direct": {
+      "n": 29,
+      "median_ms": 466.9,
+      "p90_ms": 486.5,
+      "mean_ms": 412.3,
+      "min_ms": 167.0,
+      "max_ms": 518.3
+    },
+    "proxy": {
+      "n": 29,
+      "median_ms": 496.0,
+      "p90_ms": 586.4,
+      "mean_ms": 459.1,
+      "min_ms": 234.7,
+      "max_ms": 658.5
+    },
+    "proxy_minus_direct": {
+      "n": 29,
+      "median_ms": 30.4,
+      "ci95_ms": [
+        -45.0,
+        107.8
+      ]
+    }
+  },
+  "completion_tokens_median": {
+    "direct": 58,
+    "proxy": 58
+  },
+  "proxy_cache_hit": {
+    "latency": {
+      "n": 10,
+      "median_ms": 102.4,
+      "p90_ms": 110.5,
+      "mean_ms": 102.3,
+      "min_ms": 88.4,
+      "max_ms": 112.6
+    },
+    "misses": 0
+  },
+  "security_scan_only": {
+    "short question": {
+      "n": 20,
+      "median_ms": 58.6,
+      "p90_ms": 65.0,
+      "mean_ms": 59.0,
+      "min_ms": 50.7,
+      "max_ms": 77.7
+    },
+    "with personal data": {
+      "n": 20,
+      "median_ms": 81.2,
+      "p90_ms": 98.9,
+      "mean_ms": 86.8,
+      "min_ms": 76.0,
+      "max_ms": 166.3
+    },
+    "long document (2,000 chars)": {
+      "n": 20,
+      "median_ms": 1197.0,
+      "p90_ms": 1243.0,
+      "mean_ms": 1203.5,
+      "min_ms": 1149.7,
+      "max_ms": 1250.1
+    }
+  },
+  "excluded_cache_hits": 1,
+  "errors": [],
+  "groq_rate_limit_after_run": {
+    "x-ratelimit-remaining-requests": "773",
+    "x-ratelimit-remaining-tokens": "7826",
+    "x-ratelimit-reset-tokens": "1.305s"
+  },
+  "raw_pairs": [
+    {
+      "prompt": "In two short sentences, explain how tides form. (ref d5ad79-0)",
+      "stream_prompt": "In two short sentences, explain why the sky is blue. (ref d5ad79-0s)",
+      "direct_total": 0.4463,
+      "direct_tokens": 84,
+      "proxy_total": 0.5463,
+      "proxy_tokens": 84,
+      "direct_stream_first": 0.2332,
+      "direct_stream_total": 0.2607,
+      "proxy_stream_first": 0.6464,
+      "proxy_stream_total": 0.6585
+    },
+    {
+      "prompt": "In two short sentences, explain how vaccines train the immune system. (ref d5ad79-1)",
+      "stream_prompt": "In two short sentences, explain what a hash table is. (ref d5ad79-1s)",
+      "proxy_total": 0.4454,
+      "proxy_tokens": 66,
+      "direct_total": 0.5498,
+      "direct_tokens": 66,
+      "proxy_stream_first": 0.5486,
+      "proxy_stream_total": 0.5631,
+      "direct_stream_first": 0.4248,
+      "direct_stream_total": 0.4746
+    },
+    {
+      "prompt": "In two short sentences, explain how photosynthesis works. (ref d5ad79-2)",
+      "stream_prompt": "In two short sentences, explain why bread rises. (ref d5ad79-2s)",
+      "direct_total": 0.5705,
+      "direct_tokens": 49,
+      "proxy_total": 0.6171,
+      "proxy_tokens": 49,
+      "direct_stream_first": 0.43,
+      "direct_stream_total": 0.4844,
+      "proxy_stream_first": 0.4964,
+      "proxy_stream_total": 0.5103
+    },
+    {
+      "prompt": "In two short sentences, explain what causes earthquakes. (ref d5ad79-3)",
+      "stream_prompt": "In two short sentences, explain how a bicycle stays upright. (ref d5ad79-3s)",
+      "proxy_total": 0.6418,
+      "proxy_tokens": 58,
+      "direct_total": 0.4458,
+      "direct_tokens": 58,
+      "proxy_stream_first": 0.2434,
+      "proxy_stream_total": 0.2548,
+      "direct_stream_first": 0.4551,
+      "direct_stream_total": 0.5183
+    },
+    {
+      "prompt": "In two short sentences, explain what inflation means. (ref d5ad79-4)",
+      "stream_prompt": "In two short sentences, explain how noise-cancelling headphones work. (ref d5ad79-4s)",
+      "direct_total": 0.3152,
+      "direct_tokens": 49,
+      "proxy_total": 0.6311,
+      "proxy_tokens": 49,
+      "direct_stream_first": 0.4166,
+      "direct_stream_total": 0.4715,
+      "proxy_stream_first": 0.3392,
+      "proxy_stream_total": 0.351
+    },
+    {
+      "prompt": "In two short sentences, explain why cats purr. (ref d5ad79-5)",
+      "stream_prompt": "In two short sentences, explain how GPS finds a position. (ref d5ad79-5s)",
+      "proxy_total": 0.6223,
+      "proxy_tokens": 53,
+      "direct_total": 0.4792,
+      "direct_tokens": 53,
+      "proxy_stream_first": 0.5604,
+      "proxy_stream_total": 0.5627,
+      "direct_stream_first": 0.4163,
+      "direct_stream_total": 0.4665
+    },
+    {
+      "prompt": "In two short sentences, explain what a black hole is. (ref d5ad79-6)",
+      "stream_prompt": "In two short sentences, explain how compound interest grows. (ref d5ad79-6s)",
+      "direct_total": 0.4782,
+      "direct_tokens": 66,
+      "proxy_total": 0.6336,
+      "proxy_tokens": 66,
+      "direct_stream_first": 0.2354,
+      "direct_stream_total": 0.2784,
+      "proxy_stream_first": 0.4717,
+      "proxy_stream_total": 0.4804
+    },
+    {
+      "prompt": "In two short sentences, explain why leaves change colour in autumn. (ref d5ad79-7)",
+      "stream_prompt": "In two short sentences, explain how a refrigerator keeps food cold. (ref d5ad79-7s)",
+      "proxy_total": 0.6175,
+      "proxy_tokens": 68,
+      "direct_total": 0.5706,
+      "direct_tokens": 68,
+      "proxy_stream_first": 0.2588,
+      "proxy_stream_total": 0.2781,
+      "direct_stream_first": 0.4242,
+      "direct_stream_total": 0.4724
+    },
+    {
+      "prompt": "In two short sentences, explain what DNS does on the internet. (ref d5ad79-8)",
+      "stream_prompt": "In two short sentences, explain how bees make honey. (ref d5ad79-8s)",
+      "direct_total": 0.5382,
+      "direct_tokens": 51,
+      "proxy_total": 0.6329,
+      "proxy_tokens": 51,
+      "direct_stream_first": 0.33,
+      "direct_stream_total": 0.3978,
+      "proxy_stream_first": 0.4919,
+      "proxy_stream_total": 0.5179
+    },
+    {
+      "prompt": "In two short sentences, explain why we have leap years. (ref d5ad79-9)",
+      "stream_prompt": "In two short sentences, explain how solar panels make electricity. (ref d5ad79-9s)",
+      "proxy_total": 0.431,
+      "proxy_tokens": 53,
+      "direct_total": 0.4905,
+      "direct_tokens": 53,
+      "proxy_stream_first": 0.2233,
+      "proxy_stream_total": 0.2347,
+      "direct_stream_first": 0.2083,
+      "direct_stream_total": 0.252
+    },
+    {
+      "prompt": "In two short sentences, explain what a recession is. (ref d5ad79-10)",
+      "stream_prompt": "In two short sentences, explain how coffee is decaffeinated. (ref d5ad79-10s)",
+      "direct_total": 0.5181,
+      "direct_tokens": 55,
+      "proxy_total": 0.7004,
+      "proxy_tokens": 55,
+      "direct_stream_first": 0.4214,
+      "direct_stream_total": 0.4787,
+      "proxy_stream_first": 0.5742,
+      "proxy_stream_total": 0.5864
+    },
+    {
+      "prompt": "In two short sentences, explain why the moon has phases. (ref d5ad79-11)",
+      "stream_prompt": "In two short sentences, explain how a vaccine cold chain works. (ref d5ad79-11s)",
+      "proxy_total": 0.9759,
+      "proxy_tokens": 60,
+      "direct_total": 0.4163,
+      "direct_tokens": 60,
+      "proxy_stream_first": 0.2374,
+      "proxy_stream_total": 0.2513,
+      "direct_stream_first": 0.4218,
+      "direct_stream_total": 0.4884
+    },
+    {
+      "prompt": "In two short sentences, explain what makes a rainbow. (ref d5ad79-12)",
+      "stream_prompt": "In two short sentences, explain how airplanes generate lift. (ref d5ad79-12s)",
+      "direct_total": 0.4983,
+      "direct_tokens": 77,
+      "proxy_total": 0.6712,
+      "proxy_tokens": 77,
+      "direct_stream_first": 0.4177,
+      "direct_stream_total": 0.4669,
+      "proxy_stream_first": 0.4558,
+      "proxy_stream_total": 0.4645
+    },
+    {
+      "prompt": "In two short sentences, explain why onions make you cry. (ref d5ad79-13)",
+      "stream_prompt": "In two short sentences, explain how a QR code stores data. (ref d5ad79-13s)",
+      "proxy_total": 0.6261,
+      "proxy_tokens": 57,
+      "direct_total": 0.4672,
+      "direct_tokens": 57,
+      "proxy_stream_first": 0.4337,
+      "proxy_stream_total": 0.4487,
+      "direct_stream_first": 0.4195,
+      "direct_stream_total": 0.4785
+    },
+    {
+      "prompt": "In two short sentences, explain what causes jet lag. (ref d5ad79-14)",
+      "stream_prompt": "In two short sentences, explain how glaciers move. (ref d5ad79-14s)",
+      "direct_total": 0.5027,
+      "direct_tokens": 78,
+      "proxy_total": 0.6641,
+      "proxy_tokens": 78,
+      "direct_stream_first": 0.2128,
+      "direct_stream_total": 0.2594,
+      "proxy_stream_first": 0.5436,
+      "proxy_stream_total": 0.5572
+    },
+    {
+      "prompt": "In two short sentences, explain why metal feels colder than wood. (ref d5ad79-15)",
+      "stream_prompt": "In two short sentences, explain how a credit score works. (ref d5ad79-15s)",
+      "proxy_total": 0.5842,
+      "proxy_tokens": 58,
+      "direct_total": 0.4742,
+      "direct_tokens": 58,
+      "proxy_stream_first": 0.3354,
+      "proxy_stream_total": 0.3443,
+      "direct_stream_first": 0.3351,
+      "direct_stream_total": 0.3893
+    },
+    {
+      "prompt": "In two short sentences, explain what causes thunder. (ref d5ad79-16)",
+      "stream_prompt": "In two short sentences, explain how a microwave heats food. (ref d5ad79-16s)",
+      "direct_total": 0.4864,
+      "direct_tokens": 64,
+      "proxy_total": 0.6708,
+      "proxy_tokens": 64,
+      "direct_stream_first": 0.422,
+      "direct_stream_total": 0.4647,
+      "proxy_stream_first": 0.4944,
+      "proxy_stream_total": 0.5026
+    },
+    {
+      "prompt": "In two short sentences, explain why the ocean is salty. (ref d5ad79-17)",
+      "stream_prompt": "In two short sentences, explain how 3D printers build objects. (ref d5ad79-17s)",
+      "proxy_total": 0.5256,
+      "proxy_tokens": 55,
+      "direct_total": 0.3266,
+      "direct_tokens": 55,
+      "proxy_stream_first": 0.3483,
+      "proxy_stream_total": 0.3593,
+      "direct_stream_first": 0.4271,
+      "direct_stream_total": 0.487
+    },
+    {
+      "prompt": "In two short sentences, explain what a carbon footprint measures. (ref d5ad79-18)",
+      "stream_prompt": "In two short sentences, explain how an electric car motor works. (ref d5ad79-18s)",
+      "direct_total": 0.3813,
+      "direct_tokens": 70,
+      "proxy_total": 0.7063,
+      "proxy_tokens": 70,
+      "direct_stream_first": 0.4185,
+      "direct_stream_total": 0.4729,
+      "proxy_stream_first": 0.3671,
+      "proxy_stream_total": 0.3726
+    },
+    {
+      "prompt": "In two short sentences, explain why we dream. (ref d5ad79-19)",
+      "stream_prompt": "In two short sentences, explain how sourdough starter works. (ref d5ad79-19s)",
+      "proxy_total": 0.6459,
+      "proxy_tokens": 88,
+      "direct_total": 0.4803,
+      "direct_tokens": 88,
+      "proxy_stream_first": 0.6008,
+      "proxy_stream_total": 0.6129,
+      "direct_stream_first": 0.3382,
+      "direct_stream_total": 0.3934
+    },
+    {
+      "prompt": "In two short sentences, explain how a lighthouse lens works. (ref d5ad79-20)",
+      "stream_prompt": "In two short sentences, explain why hot air balloons float. (ref d5ad79-20s)",
+      "direct_total": 0.5469,
+      "direct_tokens": 72,
+      "proxy_total": 0.5938,
+      "proxy_tokens": 72,
+      "direct_stream_first": 0.369,
+      "direct_stream_total": 0.4142,
+      "proxy_stream_first": 0.3379,
+      "proxy_stream_total": 0.3401
+    },
+    {
+      "prompt": "In two short sentences, explain how a lock and key works. (ref d5ad79-21)",
+      "stream_prompt": "In two short sentences, explain what plate tectonics is. (ref d5ad79-21s)",
+      "proxy_total": 0.5671,
+      "proxy_tokens": 56,
+      "direct_total": 0.5078,
+      "direct_tokens": 56,
+      "proxy_stream_first": 0.5557,
+      "proxy_stream_total": 0.5728,
+      "direct_stream_first": 0.103,
+      "direct_stream_total": 0.167
+    },
+    {
+      "prompt": "In two short sentences, explain how a violin makes sound. (ref d5ad79-22)",
+      "stream_prompt": "In two short sentences, explain why penguins live in the cold. (ref d5ad79-22s)",
+      "direct_total": 0.3226,
+      "direct_tokens": 54,
+      "proxy_total": 0.435,
+      "proxy_tokens": 54,
+      "direct_stream_first": 0.4191,
+      "direct_stream_total": 0.4865,
+      "proxy_stream_first": 0.3568,
+      "proxy_stream_total": 0.3732
+    },
+    {
+      "prompt": "In two short sentences, explain how a dam produces power. (ref d5ad79-23)",
+      "stream_prompt": "In two short sentences, explain what a sonnet is. (ref d5ad79-23s)",
+      "proxy_total": 0.565,
+      "proxy_tokens": 41,
+      "direct_total": 0.4975,
+      "direct_tokens": 41,
+      "proxy_stream_first": 0.558,
+      "proxy_stream_total": 0.5705,
+      "direct_stream_first": 0.4279,
+      "direct_stream_total": 0.4725
+    },
+    {
+      "prompt": "In two short sentences, explain how chess engines choose moves. (ref d5ad79-24)",
+      "stream_prompt": "In two short sentences, explain why ice floats on water. (ref d5ad79-24s)",
+      "direct_total": 0.2544,
+      "direct_tokens": 90,
+      "proxy_total": 0.7469,
+      "proxy_tokens": 90,
+      "direct_stream_first": 0.2071,
+      "direct_stream_total": 0.2469,
+      "proxy_stream_first": 0.5248,
+      "proxy_stream_total": 0.5318
+    },
+    {
+      "prompt": "In two short sentences, explain how mushrooms reproduce. (ref d5ad79-26)",
+      "stream_prompt": "In two short sentences, explain why the Roman Empire fell. (ref d5ad79-26s)",
+      "direct_total": 0.4724,
+      "direct_tokens": 61,
+      "proxy_total": 0.4587,
+      "proxy_tokens": 61,
+      "direct_stream_first": 0.2991,
+      "direct_stream_total": 0.3484,
+      "proxy_stream_first": 0.4864,
+      "proxy_stream_total": 0.496
+    },
+    {
+      "prompt": "In two short sentences, explain how a thermostat works. (ref d5ad79-27)",
+      "stream_prompt": "In two short sentences, explain what a supernova is. (ref d5ad79-27s)",
+      "proxy_total": 0.5736,
+      "proxy_tokens": 59,
+      "direct_total": 0.5003,
+      "direct_tokens": 59,
+      "proxy_stream_first": 0.364,
+      "proxy_stream_total": 0.3724,
+      "direct_stream_first": 0.421,
+      "direct_stream_total": 0.4723
+    },
+    {
+      "prompt": "In two short sentences, explain how coral reefs form. (ref d5ad79-28)",
+      "stream_prompt": "In two short sentences, explain why spicy food feels hot. (ref d5ad79-28s)",
+      "direct_total": 0.5365,
+      "direct_tokens": 58,
+      "proxy_total": 0.575,
+      "proxy_tokens": 58,
+      "direct_stream_first": 0.3426,
+      "direct_stream_total": 0.4083,
+      "proxy_stream_first": 0.6111,
+      "proxy_stream_total": 0.6289
+    },
+    {
+      "prompt": "In two short sentences, explain how a parachute slows a fall. (ref d5ad79-29)",
+      "stream_prompt": "In two short sentences, explain what an index fund is. (ref d5ad79-29s)",
+      "proxy_total": 0.6775,
+      "proxy_tokens": 58,
+      "direct_total": 0.4461,
+      "direct_tokens": 58,
+      "proxy_stream_first": 0.5003,
+      "proxy_stream_total": 0.5154,
+      "direct_stream_first": 0.4224,
+      "direct_stream_total": 0.485
+    }
+  ]
+}

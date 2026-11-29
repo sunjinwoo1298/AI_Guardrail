@@ -479,6 +479,7 @@ All settings are environment variables (usually in `.env`). The most important o
 | `INJECTION_THRESHOLD_USER`, `INJECTION_THRESHOLD_UNTRUSTED` | `0.97`, `0.5` | Injection classifier score that blocks the user's own text, and tool results / documents |
 | `MAX_PROMPT_CHARS`, `MAX_RESPONSE_CHARS` | `4000`, `12000` | Size limits |
 | `CACHE_TTL_SECONDS`, `CACHE_SIMILARITY_THRESHOLD` | `3600`, `0.10` | Cache lifetime and max semantic distance (0.15 let different questions share an answer) |
+| `CACHE_WRITE_IN_BACKGROUND`, `EMBEDDING_PREFETCH` | `true`, `true` | Store answers in the cache after responding, and embed the prompt while the security scan runs (latency fixes; see [latency](docs/latency/README.md)) |
 | `SECURITY_SCAN_THREADS`, `ONNX_INTRA_OP_THREADS` | `4`, `1` | Parallel security scans per process, and CPU threads per model inference |
 | `WEB_CONCURRENCY` | `1` | Uvicorn worker processes (see [Load test results](#load-test-results)) |
 | `CHROMA_PERSIST_DIR` | in memory | Persistent semantic cache directory (set by Compose) |
@@ -621,10 +622,12 @@ its test half, and tool results catch 84.8% of safe-guard's test attacks instead
 | First token of a stream | 419 ms | 573 ms | **+162 ms** |
 | Same question again (cache hit) | 603 ms | 76 ms | **−527 ms** |
 
-Of the added time, the security scan is 77 ms, writing the answer to the semantic cache is 49 ms (still on the
-response path) and the cache lookup is 19 ms. That is 27–38% on a very fast provider like Groq, and under 15% for
-typical models that take 1–3 s. Long prompts are the exception: scanning a 2,000-character document takes about
-0.9 s.
+Of the added time, the security scan was 77 ms, writing the answer to the semantic cache 49 ms and the cache lookup
+19 ms. Cache writes now run after the response, and the prompt's embedding is computed while the scan runs. In a
+same-session comparison this cut the added time from 240 to 143 ms per call, and from 185 to 72 ms to the first
+streamed token ([details](docs/latency/README.md#after-the-two-quick-fixes)). That is about 25% on a very fast provider
+like Groq, and under 10% for typical models that take 1–3 s. Long prompts are the exception: scanning a
+2,000-character document takes about 0.9 s.
 
 ## Load test results
 

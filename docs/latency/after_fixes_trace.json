@@ -1,0 +1,101 @@
+{
+  "model_called": {
+    "requests": 60,
+    "steps": {
+      "request total": {
+        "n": 60,
+        "median_ms": 559.5,
+        "p90_ms": 679.8
+      },
+      "security.risk_engine": {
+        "n": 60,
+        "median_ms": 70.5,
+        "p90_ms": 91.4
+      },
+      "cache.lookup": {
+        "n": 60,
+        "median_ms": 3.8,
+        "p90_ms": 4.8
+      },
+      "cache.redis_lookup": {
+        "n": 60,
+        "median_ms": 0.3,
+        "p90_ms": 0.5
+      },
+      "cache.semantic_lookup": {
+        "n": 60,
+        "median_ms": 2.8,
+        "p90_ms": 3.7
+      },
+      "model.call": {
+        "n": 60,
+        "median_ms": 414.2,
+        "p90_ms": 561.5
+      },
+      "response.redaction": {
+        "n": 60,
+        "median_ms": 0.2,
+        "p90_ms": 0.5
+      },
+      "cache.redis_write": {
+        "n": 60,
+        "median_ms": 1.2,
+        "p90_ms": 2.4
+      },
+      "cache.semantic_write": {
+        "n": 60,
+        "median_ms": 31.7,
+        "p90_ms": 43.2
+      }
+    },
+    "proxy_time_excluding_model": {
+      "median_ms": 137.4,
+      "p90_ms": 187.6
+    }
+  },
+  "cache_hit": {
+    "requests": 11,
+    "steps": {
+      "request total": {
+        "n": 11,
+        "median_ms": 95.8,
+        "p90_ms": 105.9
+      },
+      "security.risk_engine": {
+        "n": 11,
+        "median_ms": 84.0,
+        "p90_ms": 94.2
+      },
+      "cache.lookup": {
+        "n": 11,
+        "median_ms": 0.8,
+        "p90_ms": 2.1
+      },
+      "cache.redis_lookup": {
+        "n": 11,
+        "median_ms": 0.4,
+        "p90_ms": 0.7
+      },
+      "cache.semantic_lookup": {
+        "n": 1,
+        "median_ms": 3.5,
+        "p90_ms": 3.5
+      },
+      "response.redaction": {
+        "n": 11,
+        "median_ms": 0.7,
+        "p90_ms": 1.3
+      },
+      "cache.redis_write": {
+        "n": 1,
+        "median_ms": 1.3,
+        "p90_ms": 1.3
+      },
+      "cache.semantic_write": {
+        "n": 1,
+        "median_ms": 33.7,
+        "p90_ms": 33.7
+      }
+    }
+  }
+}

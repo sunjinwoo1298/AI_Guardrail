@@ -221,6 +221,28 @@ def _score_segments(segments: list, sources: Optional[list] = None):
     return risk_score, pii_detections, injection_detections, by_segment
 
 
+def _prefetch_cache_embedding(payload: dict) -> None:
+    """Start embedding the semantic-cache query while the security scan runs (see
+    cache_service.start_embedding_prefetch). Skipped when this request can't use the
+    semantic cache, so no work is wasted on it."""
+    from app.services import cache_service
+    from app.services.llm_orchestrator import _cache_policy, extract_cache_query, prepare_messages
+
+    if payload.get("tools") or payload.get("functions"):
+        return  # tool-calling turns never use the semantic cache
+    exact_on, semantic_on = _cache_policy()
+    if not (exact_on and semantic_on):
+        return
+    if "messages" in payload:
+        messages = payload.get("messages")
+        query = extract_cache_query(messages) if isinstance(messages, list) else ""
+    else:
+        prompt = payload.get("prompt")
+        query = extract_cache_query(prepare_messages(prompt)) if isinstance(prompt, str) else ""
+    if query:
+        cache_service.start_embedding_prefetch(query)
+
+
 class SecurityMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         request.state.request_id = getattr(request.state, "request_id", None) or request.headers.get("x-request-id") or generate_request_id()
@@ -293,6 +315,10 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             # Redis/Chroma lookups behind them until they timed out, and every timed-out
             # cache lookup became an extra (paid) model call.
             loop = asyncio.get_running_loop()
+            try:
+                _prefetch_cache_embedding(payload)
+            except Exception as exc:  # an optimisation only: never fail the request over it
+                logger.warning(f"Embedding prefetch not started: {exc!r}")
             ctx = contextvars.copy_context()  # keep app/request IDs for logs and metrics
             detections_by_segment = {}
             if "messages" in payload:

@@ -1,9 +1,12 @@
 import asyncio
+import contextvars
 import hashlib
 import json
+import os
 import threading
 import time
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Optional
 
 try:
@@ -127,6 +130,40 @@ def generate_embedding(text: str):
     return embedding.tolist()
 
 
+# Embedding prefetch. The security middleware starts embedding the prompt while the
+# security scan runs (they used to run one after the other: ~18 ms of every semantic
+# lookup). The lookup uses the result only when the text it searches for is exactly the
+# prefetched text, i.e. PII masking changed nothing; otherwise it embeds the masked text
+# itself. Only the embedding is computed early: nothing is looked up or returned before
+# the scan has passed the request, and an embedding of unmasked text is never stored.
+_prefetch: contextvars.ContextVar = contextvars.ContextVar("embedding_prefetch", default=None)
+_PREFETCH_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="embedding-prefetch")
+EMBEDDING_PREFETCH = os.getenv("EMBEDDING_PREFETCH", "true").lower() == "true"
+
+
+def start_embedding_prefetch(text: str) -> Optional[Future]:
+    """Begin embedding ``text`` in the background for this request's cache lookup."""
+    if not EMBEDDING_PREFETCH or not text or not text.strip():
+        return None
+    try:
+        future = _PREFETCH_EXECUTOR.submit(generate_embedding, text)
+    except RuntimeError:  # executor shut down
+        return None
+    _prefetch.set((text, future))
+    return future
+
+
+def embedding_for(text: str):
+    """The prefetched embedding when it was computed for exactly ``text``, else a new one."""
+    item = _prefetch.get()
+    if item is not None and item[0] == text:
+        try:
+            return item[1].result(timeout=CHROMA_TIMEOUT_SECONDS)
+        except Exception as exc:
+            logger.warning(f"Embedding prefetch failed, embedding again: {exc!r}")
+    return generate_embedding(text)
+
+
 async def get_exact_cache(prompt: str, model: str):
     async def _lookup():
         def _sync_lookup():
@@ -176,7 +213,7 @@ async def search_semantic_cache(prompt: str, model: str):
                 span_ctx.__enter__()
             try:
                 collection = get_chroma_collection()
-                query_embedding = generate_embedding(prompt)
+                query_embedding = embedding_for(prompt)
 
                 # Honour CACHE_TTL_SECONDS like the Redis cache does. Semantic entries
                 # never expired before; with a persistent store that would serve stale
@@ -288,7 +325,7 @@ async def cache_response(
             collection = get_chroma_collection()
             collection.add(
                 documents=[response],
-                embeddings=[generate_embedding(prompt)],
+                embeddings=[embedding_for(prompt)],
                 metadatas=[_chroma_metadata(payload)],
                 ids=[str(uuid.uuid4())],
             )

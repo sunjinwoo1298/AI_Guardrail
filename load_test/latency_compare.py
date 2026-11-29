@@ -68,8 +68,11 @@ def load_env(path: str = ".env") -> dict:
     return values
 
 
+MAX_TOKENS = 200
+
+
 def body(prompt: str, stream: bool, model: str) -> dict:
-    return {"model": model, "stream": stream, "max_tokens": 200, "temperature": 0, "reasoning_effort": "low",
+    return {"model": model, "stream": stream, "max_tokens": MAX_TOKENS, "temperature": 0, "reasoning_effort": "low",
             "messages": [{"role": "user", "content": prompt}]}
 
 
@@ -177,7 +180,12 @@ def main() -> None:
     parser.add_argument("--prompts", type=int, default=30)
     parser.add_argument("--pause", type=float, default=2.0, help="seconds between calls (Groq's per-minute limits)")
     parser.add_argument("--output", default="docs/latency/latency_report.json")
+    parser.add_argument("--max-tokens", type=int, default=200,
+                        help="the proxy scopes cached answers by request parameters, so a new value makes a "
+                             "repeat run miss the cache")
     args = parser.parse_args()
+    global MAX_TOKENS
+    MAX_TOKENS = args.max_tokens
 
     groq_key = os.getenv("GROQ_API_KEY") or load_env().get("GROQ_API_KEY")
     if not groq_key:
@@ -261,7 +269,7 @@ def main() -> None:
 
     report = {
         "measured_at": time.strftime("%Y-%m-%d %H:%M"),
-        "model": MODEL, "max_tokens": 200, "reasoning_effort": "low", "pairs": len(pairs),
+        "model": MODEL, "max_tokens": MAX_TOKENS, "reasoning_effort": "low", "pairs": len(pairs),
         "normal_call_total": {"direct": summarise(col("direct_total")), "proxy": summarise(col("proxy_total")),
                               "proxy_minus_direct": median_ci(diff("proxy_total", "direct_total"))},
         "stream_first_token": {"direct": summarise(col("direct_stream_first")),

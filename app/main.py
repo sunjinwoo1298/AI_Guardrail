@@ -86,6 +86,12 @@ async def lifespan(app: FastAPI):
     yield
     from app.control import audit
     from app.providers.http import close_http_clients
+    from app.services.llm_orchestrator import drain_cache_writes
+
+    try:  # finish background cache writes, but never hold up shutdown for long
+        await asyncio.wait_for(drain_cache_writes(), timeout=5)
+    except Exception as exc:
+        logger.warning(f"Cache writes not finished at shutdown: {exc!r}")
 
     await close_http_clients()
     await asyncio.to_thread(audit.shutdown)  # write queued audit events before exit
