@@ -46,21 +46,22 @@ def collect_slots(payload: dict) -> nc.TextSlots:
             continue
         if item.get("type") == "function_call_output":
             if isinstance(item.get("output"), str):
-                slots.add(item, "output")
+                slots.add(item, "output", "untrusted")
             for part in item.get("output") if isinstance(item.get("output"), list) else []:
                 if isinstance(part, dict) and part.get("type") in ("input_text", "output_text", "text"):
-                    slots.add(part, "text")
+                    slots.add(part, "text", "untrusted")
             continue
         if item.get("role") not in _UNTRUSTED_ROLES:
             continue
+        source = "user" if item.get("role") == "user" else "untrusted"
         content = item.get("content")
         if isinstance(content, str):
-            slots.add(item, "content")
+            slots.add(item, "content", source)
         for part in content if isinstance(content, list) else []:
             if not isinstance(part, dict):
                 continue
             if part.get("type") == "input_text":
-                slots.add(part, "text")
+                slots.add(part, "text", source)
             elif part.get("type") in _MEDIA:
                 slots.note_media(_MEDIA[part["type"]])
     return slots

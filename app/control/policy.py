@@ -64,6 +64,10 @@ class InjectionPolicy(_Strict):
     # Text matching these is removed before injection scanning: a way to stop known
     # false positives ("reply with exactly ...") without turning detection off.
     allow_patterns: List[str] = Field(default_factory=list, max_length=50)
+    # Classifier score that blocks, for the end user's own text and for untrusted text
+    # (tool results, documents). None: INJECTION_THRESHOLD_USER / _UNTRUSTED.
+    user_threshold: Optional[float] = Field(default=None, gt=0.0, le=1.0)
+    untrusted_threshold: Optional[float] = Field(default=None, gt=0.0, le=1.0)
 
     @field_validator("allow_patterns")
     @classmethod

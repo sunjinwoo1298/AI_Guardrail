@@ -9,7 +9,7 @@ def test_blocked_prompt_returns_403(monkeypatch):
     monkeypatch.setattr(
         security_middleware,
         "calculate_risk_score",
-        lambda text: (0.95, [{"type": "EMAIL"}], ["ignore (?:all|previous|any) instructions"]),
+        lambda text, source="user": (0.95, [{"type": "EMAIL"}], ["ignore (?:all|previous|any) instructions"]),
     )
     monkeypatch.setattr(security_middleware, "should_block_prompt", lambda score, detections: True)
     monkeypatch.setattr(security_middleware, "sanitize_text", lambda text, detections=None: "[EMAIL]")

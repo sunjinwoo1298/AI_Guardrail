@@ -29,7 +29,7 @@ from app.observability.metrics import (
     record_security_risk,
 )
 from app.security.prompt_guard import detect_prompt_injection
-from app.security.risk_engine import calculate_risk_score, should_block_prompt
+from app.security.risk_engine import SOURCE_UNTRUSTED, SOURCE_USER, calculate_risk_score, should_block_prompt
 from app.security import moderation, session_risk
 from app.security.agent_guard import check_declared_tools
 from app.security.decision import Decision, decide, deny_hits, masks_pii
@@ -185,6 +185,17 @@ def _untrusted_segments(messages) -> list:
     return segments
 
 
+def segment_sources(messages, segments: list) -> list:
+    """SOURCE_USER for segments from the user's own messages, SOURCE_UNTRUSTED for tool and
+    function results (text an attacker can plant), in the order of ``segments``."""
+    sources = []
+    for i, _j, _text in segments:
+        msg = messages[i] if isinstance(messages, list) and i < len(messages) else None
+        role = msg.get("role") if isinstance(msg, dict) else None
+        sources.append(SOURCE_USER if role == "user" else SOURCE_UNTRUSTED)
+    return sources
+
+
 def _score_each(texts: list):
     """Score each untrusted message on its own and keep the riskiest. The injection
     classifier reads only the first ~512 tokens of its input, so one joined string
@@ -194,17 +205,42 @@ def _score_each(texts: list):
     return risk_score, pii_detections, injection_detections
 
 
-def _score_segments(segments: list):
+def _score_segments(segments: list, sources: Optional[list] = None):
     """Like _score_each, but also returns each segment's own PII detections (their
-    offsets are relative to that segment), so the segment can be masked with them."""
+    offsets are relative to that segment), so the segment can be masked with them.
+
+    ``sources``: SOURCE_USER / SOURCE_UNTRUSTED per segment (default: all user text)."""
     risk_score, pii_detections, injection_detections, by_segment = 0.0, [], [], {}
-    for i, j, text in segments:
-        score, pii, injections = calculate_risk_score(text)
+    for n, (i, j, text) in enumerate(segments):
+        source = sources[n] if sources and n < len(sources) else SOURCE_USER
+        score, pii, injections = calculate_risk_score(text, source)
         risk_score = max(risk_score, score)
         pii_detections.extend(pii)
         by_segment[(i, j)] = pii
         injection_detections.extend(x for x in injections if x not in injection_detections)
     return risk_score, pii_detections, injection_detections, by_segment
+
+
+def _prefetch_cache_embedding(payload: dict) -> None:
+    """Start embedding the semantic-cache query while the security scan runs (see
+    cache_service.start_embedding_prefetch). Skipped when this request can't use the
+    semantic cache, so no work is wasted on it."""
+    from app.services import cache_service
+    from app.services.llm_orchestrator import _cache_policy, extract_cache_query, prepare_messages
+
+    if payload.get("tools") or payload.get("functions"):
+        return  # tool-calling turns never use the semantic cache
+    exact_on, semantic_on = _cache_policy()
+    if not (exact_on and semantic_on):
+        return
+    if "messages" in payload:
+        messages = payload.get("messages")
+        query = extract_cache_query(messages) if isinstance(messages, list) else ""
+    else:
+        prompt = payload.get("prompt")
+        query = extract_cache_query(prepare_messages(prompt)) if isinstance(prompt, str) else ""
+    if query:
+        cache_service.start_embedding_prefetch(query)
 
 
 class SecurityMiddleware(BaseHTTPMiddleware):
@@ -279,11 +315,16 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             # Redis/Chroma lookups behind them until they timed out, and every timed-out
             # cache lookup became an extra (paid) model call.
             loop = asyncio.get_running_loop()
+            try:
+                _prefetch_cache_embedding(payload)
+            except Exception as exc:  # an optimisation only: never fail the request over it
+                logger.warning(f"Embedding prefetch not started: {exc!r}")
             ctx = contextvars.copy_context()  # keep app/request IDs for logs and metrics
             detections_by_segment = {}
             if "messages" in payload:
                 risk_score, pii_detections, injection_detections, detections_by_segment = await loop.run_in_executor(
-                    _SCAN_EXECUTOR, ctx.run, _score_segments, segments)
+                    _SCAN_EXECUTOR, ctx.run, _score_segments, segments,
+                    segment_sources(payload.get("messages"), segments))
             else:
                 risk_score, pii_detections, injection_detections = await loop.run_in_executor(
                     _SCAN_EXECUTOR, ctx.run, calculate_risk_score, prompt)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import re
 import time
 import uuid
@@ -271,6 +272,36 @@ def _upstream_client_error(exc: BaseException) -> Optional[HTTPException]:
     return None
 
 
+# Cache writes (embedding the prompt and adding it to ChromaDB: ~49 ms) used to finish
+# before the answer was returned. They now run as a background task, so the user doesn't
+# wait for them. A strong reference keeps each task alive until it is done; a write that
+# is still running at shutdown is lost, which only costs a future cache miss.
+CACHE_WRITE_IN_BACKGROUND = os.getenv("CACHE_WRITE_IN_BACKGROUND", "true").lower() == "true"
+_background_writes: set = set()
+
+
+async def _write_cache_quietly(kwargs: dict) -> None:
+    try:
+        await cache_response(**kwargs)
+    except Exception as exc:  # the cache is optional
+        logger.warning(f"Background cache write failed: {exc!r}")
+
+
+async def _store_in_cache(**kwargs) -> None:
+    if not CACHE_WRITE_IN_BACKGROUND:
+        await cache_response(**kwargs)
+        return
+    task = asyncio.create_task(_write_cache_quietly(kwargs))
+    _background_writes.add(task)
+    task.add_done_callback(_background_writes.discard)
+
+
+async def drain_cache_writes() -> None:
+    """Wait for pending background cache writes (tests, graceful shutdown)."""
+    while _background_writes:
+        await asyncio.gather(*list(_background_writes), return_exceptions=True)
+
+
 async def _lookup_cache(query: str, model: str, semantic: bool = True):
     if not query:
         return None, None
@@ -380,6 +411,30 @@ async def _open_stream(messages: list[dict], model: str, params: Optional[dict] 
             yield chunk
 
     return replay()
+
+
+class _DetachedSpan:
+    """A span that is never made the current span, for code that yields while it is open.
+
+    ``start_as_current_span().__enter__()`` attaches a context token that must be detached
+    in the same contextvars Context. An async generator is resumed in whichever context
+    iterates it: the route reads the first streamed event itself, Starlette's response
+    task reads the rest. A current span opened before a yield and closed after it was
+    therefore detached in a different Context, and OpenTelemetry logged "Failed to detach
+    context" (the span still ended, but the error was logged on every such stream).
+    This span records its parent and timing the same way, without attaching anything.
+    """
+
+    def __init__(self, tracer, name: str):
+        self.span = tracer.start_span(name) if tracer else None
+
+    def __enter__(self):
+        return self.span
+
+    def __exit__(self, *exc):
+        if self.span is not None:
+            self.span.end()
+        return False
 
 
 def _current_tracer():
@@ -550,7 +605,7 @@ async def _generate_response(
                     estimated_cost=0.0
                 )
 
-                await cache_response(
+                await _store_in_cache(
                     prompt=query,
                     cache_model=cache_ns,
                     response=response_text,
@@ -686,7 +741,7 @@ async def _generate_response(
         )
 
         if query and cacheable:
-            await cache_response(
+            await _store_in_cache(
                 prompt=query,
                 cache_model=cache_ns,
                 response=response_text,
@@ -800,9 +855,9 @@ async def _stream_response(
                 cache_span.__exit__(None, None, None)
 
         if cache_type == "exact":
-            redaction_span = tracer.start_as_current_span("response.redaction") if tracer else None
-            if redaction_span:
-                redaction_span.__enter__()
+            # Yields while open: a span that is not made current (see _DetachedSpan).
+            redaction_span = _DetachedSpan(tracer, "response.redaction")
+            redaction_span.__enter__()
             try:
                 latency = time.time() - start_time
                 response_text = _truncate_response(sanitize_response(cached.get("response", "")))
@@ -857,13 +912,11 @@ async def _stream_response(
                 yield "metadata", metadata_payload
                 return
             finally:
-                if redaction_span:
-                    redaction_span.__exit__(None, None, None)
+                redaction_span.__exit__(None, None, None)
 
         if cache_type == "semantic":
-            redaction_span = tracer.start_as_current_span("response.redaction") if tracer else None
-            if redaction_span:
-                redaction_span.__enter__()
+            redaction_span = _DetachedSpan(tracer, "response.redaction")
+            redaction_span.__enter__()
             try:
                 latency = time.time() - start_time
                 response_text = _truncate_response(sanitize_response(cached.get("response", "")))
@@ -887,7 +940,7 @@ async def _stream_response(
                     estimated_cost=0.0
                 )
 
-                await cache_response(
+                await _store_in_cache(
                     prompt=query,
                     cache_model=cache_ns,
                     response=response_text,
@@ -939,9 +992,9 @@ async def _stream_response(
                 yield "metadata", metadata_payload
                 return
             finally:
-                if redaction_span:
-                    redaction_span.__exit__(None, None, None)
+                redaction_span.__exit__(None, None, None)
 
+        degraded_meta = None
         model_span = tracer.start_as_current_span("model.call") if tracer else None
         if model_span:
             model_span.__enter__()
@@ -982,11 +1035,14 @@ async def _stream_response(
                         security_metadata=security_metadata,
                         reason="model_unavailable"
                     )
-                    yield "metadata", degraded_meta
-                    return
         finally:
             if model_span:
                 model_span.__exit__(None, None, None)
+        # Yielded after the model span is closed: the span must not stay open across a
+        # yield (the generator may be resumed, or closed, in another context).
+        if degraded_meta is not None:
+            yield "metadata", degraded_meta
+            return
 
         full_response = ""
         provider_usage = None
@@ -1116,7 +1172,7 @@ async def _stream_response(
 
         # A streamed tool call is a per-conversation action, not a reusable answer.
         if query and full_response and not streamed_tool_calls:
-            await cache_response(
+            await _store_in_cache(
                 prompt=query,
                 cache_model=cache_ns,
                 response=sanitized_full_response,

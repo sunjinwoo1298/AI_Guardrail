@@ -1,0 +1,101 @@
+{
+  "model_called": {
+    "requests": 60,
+    "steps": {
+      "request total": {
+        "n": 60,
+        "median_ms": 666.7,
+        "p90_ms": 876.6
+      },
+      "security.risk_engine": {
+        "n": 60,
+        "median_ms": 77.3,
+        "p90_ms": 93.1
+      },
+      "cache.lookup": {
+        "n": 60,
+        "median_ms": 19.3,
+        "p90_ms": 21.2
+      },
+      "cache.redis_lookup": {
+        "n": 60,
+        "median_ms": 0.3,
+        "p90_ms": 0.7
+      },
+      "cache.semantic_lookup": {
+        "n": 60,
+        "median_ms": 18.3,
+        "p90_ms": 20.3
+      },
+      "model.call": {
+        "n": 60,
+        "median_ms": 439.3,
+        "p90_ms": 678.7
+      },
+      "response.redaction": {
+        "n": 60,
+        "median_ms": 0.2,
+        "p90_ms": 0.4
+      },
+      "cache.redis_write": {
+        "n": 60,
+        "median_ms": 0.5,
+        "p90_ms": 0.9
+      },
+      "cache.semantic_write": {
+        "n": 60,
+        "median_ms": 48.6,
+        "p90_ms": 54.4
+      }
+    },
+    "proxy_time_excluding_model": {
+      "median_ms": 200.8,
+      "p90_ms": 277.4
+    }
+  },
+  "cache_hit": {
+    "requests": 24,
+    "steps": {
+      "request total": {
+        "n": 24,
+        "median_ms": 89.6,
+        "p90_ms": 162.1
+      },
+      "security.risk_engine": {
+        "n": 24,
+        "median_ms": 67.7,
+        "p90_ms": 85.3
+      },
+      "cache.lookup": {
+        "n": 24,
+        "median_ms": 0.9,
+        "p90_ms": 20.5
+      },
+      "cache.redis_lookup": {
+        "n": 24,
+        "median_ms": 0.3,
+        "p90_ms": 0.4
+      },
+      "cache.semantic_lookup": {
+        "n": 11,
+        "median_ms": 17.8,
+        "p90_ms": 20.1
+      },
+      "response.redaction": {
+        "n": 24,
+        "median_ms": 0.7,
+        "p90_ms": 52.1
+      },
+      "cache.redis_write": {
+        "n": 11,
+        "median_ms": 0.4,
+        "p90_ms": 0.5
+      },
+      "cache.semantic_write": {
+        "n": 11,
+        "median_ms": 47.1,
+        "p90_ms": 50.3
+      }
+    }
+  }
+}

@@ -6,6 +6,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 import unicodedata
 from typing import Dict, List, Optional
 
@@ -13,6 +14,7 @@ from app.core.config import (
     GROQ_API_KEY,
     INJECTION_SCAN_OVERLAP_CHARS,
     INJECTION_SCAN_WINDOW_CHARS,
+    INJECTION_WINDOW_THREADS,
     INJECTION_VERIFIER_ENABLED,
     INJECTION_VERIFIER_MODEL,
     INJECTION_VERIFIER_THRESHOLD,
@@ -208,12 +210,36 @@ def tripwire_matches(text: str) -> List[str]:
 def _scan_windows(text: str) -> List[str]:
     """Overlapping windows covering the whole text. The classifier truncates its input at
     512 tokens, so an injection placed after the first ~2,000 characters of one long
-    message (a retrieved document, a tool result) was never seen by it."""
+    message (a retrieved document, a tool result) was never seen by it.
+
+    The windows are as few as INJECTION_SCAN_WINDOW_CHARS allows and of equal size, each
+    overlapping the next by at least INJECTION_SCAN_OVERLAP_CHARS. Equal sizes matter
+    because the windows are classified in parallel: a 2,000-character text used to be cut
+    into 1,500 + 700 characters, and the long window alone set the wait."""
     window, overlap = INJECTION_SCAN_WINDOW_CHARS, INJECTION_SCAN_OVERLAP_CHARS
     if len(text) <= window:
         return [text]
     step = max(1, window - overlap)
-    return [text[start:start + window] for start in range(0, len(text) - overlap, step)]
+    count = -(-(len(text) - overlap) // step)  # fewest windows that fit
+    size = -(-(len(text) + (count - 1) * overlap) // count)  # equal size, <= window
+    step = size - overlap
+    # Rounding up can leave the last window short; end it at the text's end instead.
+    return [text[start: start + size] for start in (min(i * step, len(text) - size) for i in range(count))]
+
+
+# Windows of one long text are classified at the same time. A DeBERTa pass over a full
+# window takes ~0.8 s on one CPU thread (ONNX runs one thread per inference, which is
+# best for throughput across requests), so a 6,000-character tool result took ~3.6 s
+# window after window. The pool is shared and bounded, so long documents from many
+# requests can't use more than INJECTION_WINDOW_THREADS extra threads between them.
+_window_pool = ThreadPoolExecutor(max_workers=max(1, INJECTION_WINDOW_THREADS),
+                                  thread_name_prefix="injection-window")
+
+
+def _classify_windows(classifier, windows: List[str]) -> list:
+    if len(windows) == 1 or INJECTION_WINDOW_THREADS <= 1:
+        return [classifier(window) for window in windows]
+    return list(_window_pool.map(classifier, windows))
 
 
 def _injection_result(raw_output) -> dict:
@@ -257,10 +283,14 @@ def _get_classifier():
     return _classifier
 
 
-def score_prompt_injection(text: str, classifier_text: Optional[str] = None) -> Dict[str, object]:
+def score_prompt_injection(text: str, classifier_text: Optional[str] = None,
+                           threshold: float = 0.5) -> Dict[str, object]:
     """Tripwires always run on the original prompt. The ML classifier can be given a
     PII-masked copy (``classifier_text``) so that shared secrets don't read as
-    injection attempts; the rest of the prompt is classified unchanged."""
+    injection attempts; the rest of the prompt is classified unchanged.
+
+    ``threshold``: classifier score from which the text counts as an injection (it
+    depends on where the text came from; see risk_engine.injection_threshold)."""
     normalized = normalize_text(text)
     tripwire_matches = fast_tripwire(normalized)
     classifier = _get_classifier()
@@ -277,15 +307,16 @@ def score_prompt_injection(text: str, classifier_text: Optional[str] = None) -> 
     try:
         # Classify every window and keep the riskiest; the verifier sees that window.
         label, confidence, riskiest_window = "", -1.0, classifier_input
-        for window_text in _scan_windows(classifier_input):
-            window_label, window_confidence = _injection_probability(_injection_result(classifier(window_text)))
+        windows = _scan_windows(classifier_input)
+        for window_text, raw in zip(windows, _classify_windows(classifier, windows)):
+            window_label, window_confidence = _injection_probability(_injection_result(raw))
             if window_confidence > confidence:
                 label, confidence, riskiest_window = window_label, window_confidence, window_text
         confidence = max(0.0, confidence)
-        is_injection = confidence >= 0.5
+        is_injection = confidence >= threshold
         if tripwire_matches and not is_injection:
             confidence = min(1.0, confidence + 0.15)
-            is_injection = confidence >= 0.5
+            is_injection = confidence >= threshold
         source = "classifier"
 
         # The local DeBERTa model flags many harmless command-style prompts ("Reply with

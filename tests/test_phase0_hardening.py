@@ -73,7 +73,7 @@ def test_chat_completions_sends_presidio_masked_messages_upstream(monkeypatch):
 
     _allow_rate_limit(monkeypatch)
     monkeypatch.setattr(security_middleware, "calculate_risk_score",
-                        lambda text: (0.2, [IBAN_DETECTION] if "IBAN" in text else [], []))
+                        lambda text, source="user": (0.2, [IBAN_DETECTION] if "IBAN" in text else [], []))
     seen = {}
 
     async def fake_generate(messages, model=None, security_context=None, params=None):
@@ -296,7 +296,7 @@ def test_oversized_chat_input_is_rejected_before_scanning(monkeypatch):
     _allow_rate_limit(monkeypatch)
     monkeypatch.setattr(security_middleware, "MAX_CHAT_INPUT_CHARS", 100)
     monkeypatch.setattr(security_middleware, "calculate_risk_score",
-                        lambda text: pytest.fail("oversized input must not be scanned"))
+                        lambda text, source="user": pytest.fail("oversized input must not be scanned"))
     response = TestClient(app).post("/v1/chat/completions", headers=HEADERS, json={
         "model": "groq/openai/gpt-oss-20b",
         "messages": [{"role": "user", "content": "a" * 60}, {"role": "tool", "content": "b" * 60}],
@@ -352,11 +352,21 @@ def test_tripwires_leave_benign_text_alone(benign):
     assert not fast_tripwire(benign)
 
 
-def test_scan_windows_cover_the_whole_text():
-    text = "".join(chr(97 + i % 26) for i in range(5000))
+@pytest.mark.parametrize("length", [1501, 2000, 2800, 5000, 6000, 12345])
+def test_scan_windows_cover_the_whole_text(length):
+    import random
+
+    rng = random.Random(length)  # non-repeating text, so each window's position is unique
+    text = "".join(rng.choice("abcdefghijklmnopqrstuvwxyz ") for _ in range(length))
     windows = _scan_windows(text)
-    assert len(windows) > 1 and windows[0] == text[:1500]
-    assert text[-300:] in windows[-1]
+    assert len(windows) > 1 and windows[0] == text[:len(windows[0])]
+    assert all(len(w) <= 1500 for w in windows)
+    assert max(map(len, windows)) - min(map(len, windows)) <= 1  # equal sizes
+    assert text.endswith(windows[-1])  # reaches the end
+    # Each window starts inside the previous one, overlapping it by at least 200 characters.
+    starts = [text.index(w) for w in windows]
+    for (s0, w0), s1 in zip(zip(starts, windows), starts[1:]):
+        assert s0 + len(w0) - s1 >= 200
 
 
 def test_injection_after_the_first_512_tokens_is_classified(monkeypatch):

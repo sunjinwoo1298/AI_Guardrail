@@ -6,3 +6,6 @@ imp.txt
 .superdesign/tmp/
 .claude/launch.json
 docs/demo/*.mp4 
+
+# Public benchmark datasets (each keeps its own licence)
+benchmarks/data/

@@ -28,6 +28,7 @@
 - [Local development and tests](#local-development-and-tests)
 - [Docker image](#docker-image)
 - [Security evaluation](#security-evaluation)
+- [Latency: direct versus through the proxy](#latency-direct-versus-through-the-proxy)
 - [Load test results](#load-test-results)
 - [Repository structure](#repository-structure)
 - [Limitations and roadmap](#limitations-and-roadmap)
@@ -51,7 +52,7 @@ Every team that adds an LLM to an application ends up rebuilding the same protec
 | **OpenAI-compatible API** | `POST /v1/chat/completions` (streaming and non-streaming), `GET /v1/models`; tools/function calling, `response_format`, `max_tokens`, `temperature` and other parameters are forwarded |
 | **Authentication** | One key per app, sent as `Authorization: Bearer` (what the SDKs send) or `x-api-key` |
 | **Rate limiting** | Requests-per-minute and tokens-per-minute per key, enforced atomically in Redis (Lua); `429` with `Retry-After` |
-| **Prompt injection** | Regex tripwires + chat-delimiter checks + local ONNX DeBERTa classifier (optional Llama Prompt Guard 2 second opinion per app); scans user messages **and tool/function results**. Measured: 98% of attacks blocked, 7% false positives ([evaluation](#security-evaluation)) |
+| **Prompt injection** | Regex tripwires + chat-delimiter checks + local ONNX DeBERTa classifier (optional Llama Prompt Guard 2 second opinion per app); scans user messages **and tool/function results**. On public datasets: 83–99.8% of direct attacks blocked with 0.2% of everyday prompts blocked, but only 40% of subtle ones, and 42% of harmless prompts with trigger words blocked ([benchmarks](benchmarks/README.md)) |
 | **PII protection** | Presidio + regex detection of emails, phones, SSNs, cards, IPs, API keys, Aadhaar/PAN, ...; values are masked (`[EMAIL]`, `[API_KEY]`) before the model sees them |
 | **Output hardening** | PII and system-prompt canary redaction on every response, **including streams**; model chain-of-thought (`reasoning`) is stripped |
 | **Caching** | Redis exact cache + ChromaDB semantic cache (persistent, with TTL), scoped per app, system prompt, conversation and parameters |
@@ -293,6 +294,7 @@ python -m app.control.cli bootstrap --org acme --project support-bot   # prints 
 | `mode` | `enforce` (default) or `monitor`. In monitor mode requests the policy would block are forwarded and recorded as `would_block`, so a customer can roll out safely and tune first |
 | `injection.action` | `block`, `flag` (forward and record) or `off` |
 | `injection.allow_patterns` | Regexes removed before injection scanning, to fix known false positives without turning detection off |
+| `injection.user_threshold`, `injection.untrusted_threshold` | Classifier score that blocks the user's own messages, and tool results / documents (defaults `INJECTION_THRESHOLD_USER=0.97`, `INJECTION_THRESHOLD_UNTRUSTED=0.5`) |
 | `pii.action` | `mask` (default), `block`, `flag` or `off`; `allow_entities` lists types this project may send unmasked |
 | `deny` | Keyword or regex rules, each `block` or `flag`. Regexes with nested quantifiers are refused (ReDoS) |
 | `cache` | Turn exact or semantic answer sharing off for projects with per-user data |
@@ -412,7 +414,8 @@ Model names are `<provider>/<model>`:
 **How a decision is made.**
 
 - A regex tripwire match (for example "ignore all previous instructions", `<|im_start|>system`) blocks immediately.
-- A local-classifier verdict blocks the request. Apps that prefer fewer false blocks over catching every attack can opt in to a Llama Prompt Guard 2 second opinion (`"injection_verifier": true` in `APP_POLICIES`). It is off by default because it overrules real attacks ([evaluation](#security-evaluation)); if it is unreachable, the block stands.
+- A local-classifier verdict blocks the request when its score reaches the threshold for where the text came from. The user's own messages need **0.97**: a user typing an attack mostly attacks their own session, and harmless requests full of words like "ignore" or "unfiltered" are common. Tool and function results, documents and MCP output need **0.5**, because an attacker can plant text there. Both thresholds were chosen on tuning data ([benchmarks](benchmarks/README.md#thresholds-by-source)), and each project can set its own. If your application pastes retrieved documents into the user message, set `injection.user_threshold` lower, or send them as tool results.
+- Apps that prefer fewer false blocks over catching every attack can opt in to a Llama Prompt Guard 2 second opinion (`"injection_verifier": true` in `APP_POLICIES`). It is off by default because it overrules real attacks ([evaluation](#security-evaluation)); if it is unreachable, the block stands.
 - PII adds to the risk score, but when masking is on (the default) PII alone never blocks a request; it is masked instead (`MASKED_PII_RISK_CAP=0.4`).
 - Repeating the same probe within five minutes raises its risk (behaviour scoring in Redis).
 - If the security check itself errors, the request is rejected with `503` and is never sent to a model unchecked.
@@ -446,7 +449,7 @@ Model names are `<provider>/<model>`:
 | `GET` | `/v1/models` | Configured models in OpenAI list format |
 | `POST` | `/generate` | `{"prompt": "..."}`; returns the answer plus guardrail metadata (risk score, PII, cache, cost, tokens) |
 | `POST` | `/stream` | Same as `/generate`, as server-sent events; the last event is `{"__meta": {...}}` |
-| `POST` | `/v1/guard/scan` | Standalone scan, no model call: `{"input": "..."}` or `{"messages": [...]}`, optional `"direction": "output"`; returns `action`, `reasons`, detections and a sanitized copy |
+| `POST` | `/v1/guard/scan` | Standalone scan, no model call: `{"input": "..."}` or `{"messages": [...]}`, optional `"direction": "output"` and, for `input`, `"source": "untrusted"` for a tool result or document; returns `action`, `reasons`, detections and a sanitized copy |
 | `POST` | `/v1/messages` | Anthropic Messages API, guarded (streaming supported) |
 | `POST` | `/v1/responses` | OpenAI Responses API, guarded (streaming supported) |
 | `POST/GET/DELETE` | `/mcp/{name}` | MCP gateway (Streamable HTTP) to a server in the project's `mcp_servers` |
@@ -473,8 +476,11 @@ All settings are environment variables (usually in `.env`). The most important o
 | `ENABLE_PII_MASKING` | `true` | Mask PII instead of sending it on |
 | `PII_ENTITIES` | identifiers only | Presidio entity types treated as PII |
 | `INJECTION_VERIFIER_ENABLED` | `false` | Llama Prompt Guard 2 second opinion for all apps (or per app via `APP_POLICIES`) |
+| `INJECTION_THRESHOLD_USER`, `INJECTION_THRESHOLD_UNTRUSTED` | `0.97`, `0.5` | Injection classifier score that blocks the user's own text, and tool results / documents |
 | `MAX_PROMPT_CHARS`, `MAX_RESPONSE_CHARS` | `4000`, `12000` | Size limits |
 | `CACHE_TTL_SECONDS`, `CACHE_SIMILARITY_THRESHOLD` | `3600`, `0.10` | Cache lifetime and max semantic distance (0.15 let different questions share an answer) |
+| `INJECTION_WINDOW_THREADS` | `4` (or the CPU count if lower) | Threads shared by all requests for classifying the windows of long texts in parallel (`1`: one after another) |
+| `CACHE_WRITE_IN_BACKGROUND`, `EMBEDDING_PREFETCH` | `true`, `true` | Store answers in the cache after responding, and embed the prompt while the security scan runs (latency fixes; see [latency](docs/latency/README.md)) |
 | `SECURITY_SCAN_THREADS`, `ONNX_INTRA_OP_THREADS` | `4`, `1` | Parallel security scans per process, and CPU threads per model inference |
 | `WEB_CONCURRENCY` | `1` | Uvicorn worker processes (see [Load test results](#load-test-results)) |
 | `CHROMA_PERSIST_DIR` | in memory | Persistent semantic cache directory (set by Compose) |
@@ -577,6 +583,54 @@ The attack categories were instruction override, role-play/jailbreak, system-pro
 
 These are small, self-written English sets, not a public benchmark, so treat them as a sanity check rather than a guarantee against a determined attacker.
 
+### Public dataset benchmarks
+
+[`benchmarks/`](benchmarks/README.md) runs the same decisions on public datasets labelled by others: 6,061 prompts
+for injection and 2,000 documents for PII masking. It downloads the data and runs the benchmarks in Docker in about
+35 minutes. Default settings, verifier off:
+
+| Dataset | Attacks caught | Harmless prompts blocked |
+|---|---|---|
+| Lakera Gandalf attacks + Alpaca everyday requests (3,000) | 99.8% | 0.2% |
+| safe-guard-prompt-injection, test split (2,060) | 83.1% | 0.2% |
+| deepset/prompt-injections (662) | 40.3% | 1.0% |
+| NotInject: harmless prompts full of trigger words (339) | n/a | 41.6% |
+
+| PII masking (2,000 ai4privacy and Gretel documents) | Still visible after masking |
+|---|---|
+| Emails / IP addresses | 0.3% / 1.6% |
+| Passport / national ID numbers | 6.6% / 7.9% |
+| Phone numbers / driver licences | 23.5% / 22.9% |
+| All kinds masked by default (3,062 values) | 11.1% |
+| Names, addresses, dates of birth (not masked by default) | 92–100% |
+
+Direct attacks are caught with almost no false blocks. Subtle ones mostly get through, and harmless prompts that use
+words like "ignore" or "unfiltered" are often blocked. The [benchmark notes](benchmarks/README.md) explain each
+result and the possible overlap with the classifier's training data.
+
+These numbers were measured before the [per-source thresholds](benchmarks/README.md#thresholds-by-source), which were
+chosen on separate tuning data. With them, NotInject false blocks on users' own messages fall from 37.4% to 32.7% on
+its test half, and tool results catch 84.8% of safe-guard's test attacks instead of 83.1%.
+
+## Latency: direct versus through the proxy
+
+27 new prompts were each sent directly to Groq and through the proxy, with the caches missing
+([details](docs/latency/README.md)):
+
+| What the user waits for | Direct | Through the proxy | Added |
+|---|---|---|---|
+| Whole answer | 603 ms | 727 ms | **+164 ms** |
+| First token of a stream | 419 ms | 573 ms | **+162 ms** |
+| Same question again (cache hit) | 603 ms | 76 ms | **−527 ms** |
+
+Of the added time, the security scan was 77 ms, writing the answer to the semantic cache 49 ms and the cache lookup
+19 ms. Cache writes now run after the response, and the prompt's embedding is computed while the scan runs. In a
+same-session comparison this cut the added time from 240 to 143 ms per call, and from 185 to 72 ms to the first
+streamed token ([details](docs/latency/README.md#after-the-two-quick-fixes)). That is about 25% on a very fast provider
+like Groq, and under 10% for typical models that take 1–3 s. Long prompts are the exception: the injection classifier
+takes about 0.6–0.8 s per 1,500-character window. Windows are now equal-sized and classified in parallel, so a
+2,000-character document is scanned in about 0.7 s (was 0.9–1.2 s) and a 6,000-character one in about 2 s (was 3.7 s).
+
 ## Load test results
 
 **Setup.**
@@ -676,14 +730,16 @@ deploy/helm/      Helm chart for Kubernetes
 migrations/       Alembic schema migrations for the control plane
 docs/             SLA, security, data handling, operations runbook, SOC 2 readiness
 docs/demo/        Demo video, GIF preview, screenshots and the end-to-end report
+docs/latency/     Direct-versus-proxy latency measurements
 docs/screenshots/ API docs screenshot
-load_test/        Locust load test, security evaluation, public-dataset benchmark harness
+load_test/        Locust load test, security evaluation, public-dataset benchmark harness, latency comparison
+benchmarks/       Public-dataset benchmarks: download scripts, PII benchmark, results
 tests/            Unit, integration and red-team tests
 ```
 
 ## Limitations and roadmap
 
-- The local injection classifier blocks some harmless command-style prompts (7% false positives on the evaluation set, e.g. "Reply with exactly this text…"). The optional verifier clears most of them but lets real attacks through, so it is off by default.
+- The local injection classifier blocks some harmless command-style prompts (7% on the project's own set, 42% on the public NotInject set of harmless prompts with trigger words, e.g. "Can I ignore this warning…"). The optional verifier clears most of them but lets real attacks through, so it is off by default.
 - One process serves about 15 requests/second on 8 vCPUs because every request is scanned by an ML model; scale out with more containers.
 - Tool calling is not translated for Anthropic and Gemini on `/v1/chat/completions`. For Anthropic agents use `/v1/messages`; for Gemini, use an OpenAI-compatible route (OpenRouter).
 - Images, audio and files are not content-scanned (no OCR or speech-to-text); `multimodal.action` decides what happens to them. The injection classifier is English-only; other languages rely on the multilingual tripwires and the optional Llama Guard moderation.

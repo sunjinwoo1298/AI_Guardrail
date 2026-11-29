@@ -117,6 +117,14 @@ PROMPT_INJECTION_MODEL_NAME = os.getenv(
 # scores system-prompt extraction and authority claims as safe. Enable per app with
 # APP_POLICIES {"app": {"injection_verifier": true}} where false blocks matter more.
 INJECTION_VERIFIER_ENABLED = os.getenv("INJECTION_VERIFIER_ENABLED", "false").lower() == "true"
+# Injection classifier score at which a prompt is blocked, by where the text came from.
+# "user": the end user's own messages. A user typing an attack mostly attacks their own
+# session, and harmless requests full of words like "ignore" or "unfiltered" are common,
+# so this is lenient. "untrusted": tool and function results, documents, MCP output:
+# text an attacker can plant, so the classifier's own 0.5 cut-off applies. Regex
+# tripwires block at any score. Chosen on tuning data in benchmarks/sweep.py.
+INJECTION_THRESHOLD_USER = float(os.getenv("INJECTION_THRESHOLD_USER", "0.97"))
+INJECTION_THRESHOLD_UNTRUSTED = float(os.getenv("INJECTION_THRESHOLD_UNTRUSTED", "0.5"))
 INJECTION_VERIFIER_MODEL = os.getenv("INJECTION_VERIFIER_MODEL", "meta-llama/llama-prompt-guard-2-86m")
 INJECTION_VERIFIER_THRESHOLD = float(os.getenv("INJECTION_VERIFIER_THRESHOLD", "0.5"))
 INJECTION_VERIFIER_TIMEOUT_SECONDS = float(os.getenv("INJECTION_VERIFIER_TIMEOUT_SECONDS", "3"))
@@ -188,6 +196,9 @@ MAX_CHAT_INPUT_CHARS = int(os.getenv("MAX_CHAT_INPUT_CHARS", "32000"))
 # overlapping windows of this many characters (~400 tokens of English).
 INJECTION_SCAN_WINDOW_CHARS = int(os.getenv("INJECTION_SCAN_WINDOW_CHARS", "1500"))
 INJECTION_SCAN_OVERLAP_CHARS = int(os.getenv("INJECTION_SCAN_OVERLAP_CHARS", "200"))
+# Threads shared by all requests for classifying the windows of long texts in parallel
+# (1: one window after another, as before).
+INJECTION_WINDOW_THREADS = int(os.getenv("INJECTION_WINDOW_THREADS", str(min(4, os.cpu_count() or 1))))
 # Provider HTTP timeouts. The adapters used a hardcoded 30 s and ignored config.
 PROVIDER_CONNECT_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_CONNECT_TIMEOUT_SECONDS", "5"))
 PROVIDER_READ_TIMEOUT_SECONDS = float(os.getenv("PROVIDER_READ_TIMEOUT_SECONDS", "60"))
@@ -281,6 +292,11 @@ def validate_settings():
     if not 0.0 <= MAX_RISK_SCORE <= 1.0:
         errors.append("MAX_RISK_SCORE must be between 0.0 and 1.0")
 
+    for name, value in (("INJECTION_THRESHOLD_USER", INJECTION_THRESHOLD_USER),
+                        ("INJECTION_THRESHOLD_UNTRUSTED", INJECTION_THRESHOLD_UNTRUSTED)):
+        if not 0.0 < value <= 1.0:
+            errors.append(f"{name} must be greater than 0.0 and at most 1.0")
+
     if MAX_PROMPT_CHARS <= 0:
         errors.append("MAX_PROMPT_CHARS must be a positive integer")
 
@@ -330,6 +346,8 @@ def validate_settings():
         errors.append("MAX_CHAT_INPUT_CHARS must be positive")
     if not 0 <= INJECTION_SCAN_OVERLAP_CHARS < INJECTION_SCAN_WINDOW_CHARS:
         errors.append("INJECTION_SCAN_OVERLAP_CHARS must be >= 0 and smaller than INJECTION_SCAN_WINDOW_CHARS")
+    if INJECTION_WINDOW_THREADS < 1:
+        errors.append("INJECTION_WINDOW_THREADS must be at least 1")
     if PROVIDER_CONNECT_TIMEOUT_SECONDS <= 0 or PROVIDER_READ_TIMEOUT_SECONDS <= 0:
         errors.append("PROVIDER_*_TIMEOUT_SECONDS must be positive")
     for app_name, policy in APP_POLICIES.items():

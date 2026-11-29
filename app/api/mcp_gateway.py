@@ -108,8 +108,10 @@ async def _scan(texts: List[str]) -> Tuple[bool, list, dict]:
         return False, [], {}
     segments = [(k, None, t) for k, t in enumerate(texts)]
     loop = asyncio.get_running_loop()
+    # Tool descriptions and tool results come from the MCP server: untrusted text.
     risk, pii, signals, by_segment = await loop.run_in_executor(
-        sm._SCAN_EXECUTOR, contextvars.copy_context().run, sm._score_segments, segments)
+        sm._SCAN_EXECUTOR, contextvars.copy_context().run, sm._score_segments, segments,
+        [sm.SOURCE_UNTRUSTED] * len(segments))
     threshold = get_app_policy(app_context.get()).get("max_risk_score")
     blocked = (sm.should_block_prompt(risk, signals) if threshold is None
                else sm.should_block_prompt(risk, signals, max_risk_score=float(threshold)))

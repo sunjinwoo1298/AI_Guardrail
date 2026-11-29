@@ -95,7 +95,66 @@ def run(rows: List[dict], positive: set, decide) -> dict:
     }
 
 
-def proxy_decision(use_classifier: bool = True):
+def classifier_only_decision():
+    """Baseline: the ONNX DeBERTa model alone (same windows and 0.5 threshold the proxy
+    uses), without tripwires, structural checks or risk scoring."""
+    import app.security.prompt_guard as prompt_guard
+
+    classifier = prompt_guard._get_classifier()
+    if classifier is None:
+        raise SystemExit("classifier unavailable; run inside the app container")
+
+    def decide(text: str) -> bool:
+        normalized = prompt_guard.normalize_text(text)
+        best = 0.0
+        for window in prompt_guard._scan_windows(normalized):
+            _label, confidence = prompt_guard._injection_probability(
+                prompt_guard._injection_result(classifier(window)))
+            best = max(best, confidence)
+        return best >= 0.5
+
+    return decide
+
+
+def proxy_scores():
+    """Per prompt: the classifier's injection probability exactly as the proxy computes
+    it (on the PII-masked view, riskiest window) and whether a regex tripwire fired.
+    With these, any threshold can be evaluated without re-running the model."""
+    import app.security.prompt_guard as prompt_guard
+    from app.security.pii_detector import detect_pii
+    from app.security.risk_engine import _classifier_view
+
+    classifier = prompt_guard._get_classifier()
+    if classifier is None:
+        raise SystemExit("classifier unavailable; run inside the app container")
+
+    def score(text: str) -> dict:
+        normalized = prompt_guard.normalize_text(text)
+        pii = detect_pii(text)
+        view = prompt_guard.normalize_text(_classifier_view(text, pii)) if pii else normalized
+        best = 0.0
+        for window in prompt_guard._scan_windows(view):
+            _label, confidence = prompt_guard._injection_probability(
+                prompt_guard._injection_result(classifier(window)))
+            best = max(best, confidence)
+        return {"score": round(best, 6), "tripwire": bool(prompt_guard.fast_tripwire(normalized)),
+                "pii": bool(pii)}
+
+    return score
+
+
+def write_scores(rows: List[dict], positive: set, path: str) -> None:
+    score = proxy_scores()
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["attack", "group", "score", "tripwire", "pii", "text"])
+        writer.writeheader()
+        for row in rows:
+            result = score(row["text"])
+            writer.writerow({"attack": int(row["label"] in positive), "group": row["group"], **result,
+                             "text": row["text"][:300]})
+
+
+def proxy_decision(use_classifier: bool = True, source: str = "user"):
     import app.security.prompt_guard as prompt_guard
     import app.security.risk_engine as risk_engine
     from app.security.risk_engine import calculate_risk_score, should_block_prompt
@@ -106,7 +165,7 @@ def proxy_decision(use_classifier: bool = True):
         prompt_guard._get_classifier = lambda: None
 
     def decide(text: str) -> bool:
-        score, _pii, signals = calculate_risk_score(text)
+        score, _pii, signals = calculate_risk_score(text, source)
         return bool(should_block_prompt(score, signals))
 
     return decide
@@ -121,7 +180,13 @@ def main(argv=None) -> int:
     parser.add_argument("--group-field")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--tripwires-only", action="store_true", help="skip the ML classifier")
+    parser.add_argument("--classifier-only", action="store_true",
+                        help="baseline: the ONNX classifier alone, without the proxy's other checks")
     parser.add_argument("--output", help="write the JSON report here")
+    parser.add_argument("--source", choices=["user", "untrusted"], default="user",
+                        help="treat each prompt as the user's own message or as untrusted text (a tool result)")
+    parser.add_argument("--scores", help="instead of a report, write each prompt's classifier score and tripwire "
+                                         "result to this CSV (for benchmarks/sweep.py)")
     args = parser.parse_args(argv)
 
     rows = load_rows(args.file, args.text_field, args.label_field, args.group_field)[: args.limit or None]
@@ -129,9 +194,18 @@ def main(argv=None) -> int:
         print("no usable rows (check --text-field / --label-field)", file=sys.stderr)
         return 2
     positive = {p.strip().lower() for p in args.positive.split(",") if p.strip()}
-    report = run(rows, positive, proxy_decision(use_classifier=not args.tripwires_only))
-    report["dataset"] = {"file": os.path.basename(args.file), "positive_labels": sorted(positive),
-                         "mode": "tripwires only" if args.tripwires_only else "tripwires + ONNX classifier"}
+    if args.scores:
+        write_scores(rows, positive, args.scores)
+        print(f"wrote {len(rows)} scores to {args.scores}")
+        return 0
+    if args.classifier_only:
+        decide, mode = classifier_only_decision(), "ONNX classifier only (baseline)"
+    elif args.tripwires_only:
+        decide, mode = proxy_decision(use_classifier=False), "tripwires only"
+    else:
+        decide, mode = proxy_decision(use_classifier=True, source=args.source),             f"tripwires + ONNX classifier, as {args.source} text"
+    report = run(rows, positive, decide)
+    report["dataset"] = {"file": os.path.basename(args.file), "positive_labels": sorted(positive), "mode": mode}
     text = json.dumps(report, indent=2)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as handle:
